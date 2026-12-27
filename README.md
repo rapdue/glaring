@@ -46,6 +46,7 @@ browser tab, and comes back after a restart.
   Podman or Docker containers, with links to their web addresses.
 - **File view.** All files of a section with a preview; open files or folders in VS Code or the
   file manager.
+- **Remote server.** Run it on your own Linux server, behind a passkey login.
 - **One place for state.** Settings, sections and pages live in a small SQLite database that the
   browser and the desktop app share.
 - English and German UI. Windows and Linux (macOS untested).
@@ -95,12 +96,57 @@ HEARTH_ROOT=/path/to/your/code docker compose up -d     # http://localhost:4455
 The container sees only `HEARTH_ROOT` (as `/work`). Behind a Traefik reverse proxy, add
 [`compose.traefik.yaml`](compose.traefik.yaml).
 
+## Remote server
+
+Run Hearth on your own server, so that the AI CLIs keep working while your computer is off, and
+open it in any browser, also on the phone. Everything needs a login with a passkey. You need an
+Ubuntu 24.04 server (2 vCPU and 4 GB RAM are a sensible minimum) and a host name whose DNS record
+points at it. On the server, as root:
+
+```sh
+git clone https://github.com/rapdue/hearth.git /tmp/hearth
+bash /tmp/hearth/install/linux.sh --domain hearth.example.ch
+```
+
+The script installs Node, [Caddy](https://caddyserver.com) for HTTPS and the packages of Claude
+Code's sandbox, creates the user `hearth` (without sudo), runs Hearth as its service and prints a
+link. Open it within 15 minutes to register your first passkey (Windows Hello, phone or security
+key). Allow only the ports 22, 80 and 443 in the server's firewall.
+
+Then, in a Hearth terminal on the server: install and log in to your AI CLIs (Settings offers the
+installation), and give git access to your repositories, e.g. with `gh auth login` or an SSH key.
+Grant only what the agents need: a fine-grained token for chosen repositories, and branch
+protection on `main`.
+
+On the server:
+
+| Command | Does |
+| --- | --- |
+| `hearth setup-link` | A new link to register a passkey, also when all are lost |
+| `hearth update` | Installs the newest release and restarts; running terminals end, the AI CLIs resume |
+| `hearth status`, `logs`, `restart` | The service |
+
+With your own reverse proxy use `--no-caddy`, and `--listen 0.0.0.0` if the proxy runs in a
+container (then keep the port closed in the firewall). The proxy must keep the `Host` header,
+forward WebSockets and set `X-Forwarded-For`.
+
+To try it on your computer with Podman or Docker (http is accepted for `localhost` only):
+
+```sh
+podman build -t hearth-server .
+podman run -d --name hearth-server -p 4460:4455 -e HEARTH_PUBLIC_URL=http://localhost:4460 hearth-server
+podman exec hearth-server node server.js setup-link
+```
+
+After a reboot of the server the CLIs start again once a window connects.
+
 ## Security
 
-Hearth runs commands on your machine and has **no login**. It listens on `127.0.0.1` only and
-answers only the host names `localhost`, `127.0.0.1` and `[::1]` (plus `HEARTH_HOSTS`), which
-blocks pages of other sites, including DNS rebinding. Do not publish it on a network or the
-internet. Found a problem? See [SECURITY.md](SECURITY.md).
+Hearth runs commands on the machine it runs on. Without `HEARTH_PUBLIC_URL` it has **no login**:
+it listens on `127.0.0.1` only and answers only the host names `localhost`, `127.0.0.1` and `[::1]`
+(plus `HEARTH_HOSTS`), which blocks pages of other sites, including DNS rebinding. To reach it
+over a network use the [remote server](#remote-server) setup, never a plain published port.
+Found a problem? See [SECURITY.md](SECURITY.md).
 
 ## Configuration
 
@@ -111,6 +157,7 @@ internet. Found a problem? See [SECURITY.md](SECURITY.md).
 | `HEARTH_ID` | `hearth` | Id of the server: names its list of open tabs. Only one server per id runs. The desktop app uses `hearth` too, so it shares the tabs of `npm start`; start a second server with another id (`.\start.ps1 -Id dev`). |
 | `HEARTH_DATA` | see below | Folder of the database |
 | `HEARTH_HOSTS` | | Extra host names to answer, comma separated (`.lan` allows all subdomains) |
+| `HEARTH_PUBLIC_URL` | | Address of a [remote server](#remote-server), e.g. `https://hearth.example.ch`: switches the passkey login on |
 | `HEARTH_PORT` | random | Desktop app: fixed port of its own server |
 | `HEARTH_STANDALONE` | | Desktop app: `1` never connects to a running `npm start` server |
 

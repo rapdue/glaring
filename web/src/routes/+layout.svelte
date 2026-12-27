@@ -11,6 +11,11 @@
 		document.documentElement.lang = lang.current;
 	});
 
+	// Hides what needs a desktop on the server's machine (layout.css).
+	$effect(() => {
+		document.documentElement.toggleAttribute('data-remote', !!settings.env.remote);
+	});
+
 	$effect(() => {
 		document.documentElement.dataset.theme = resolveTheme(settings.get('theme'));
 	});

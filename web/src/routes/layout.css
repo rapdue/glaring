@@ -388,3 +388,8 @@
 .pane.act {
 	display: block;
 }
+
+/* A remote server has no desktop to open folders or files on. */
+html[data-remote] :is([data-desktop], [data-reveal], [data-vsc], [data-vsc-dir], a.vsc) {
+	display: none !important;
+}

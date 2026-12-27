@@ -95,3 +95,17 @@ test('saveTabs merges the changes of several windows', () => {
   assert.deepEqual(tabs(), [{ id: 'b', title: 'new' }]);
   assert.ok(s.saveTabs({ key: 'theme', add: [{ id: 'a' }] }).error);
 });
+
+test('the conversation of a tab is saved for its own CLI only', () => {
+  const s = openStore(':memory:');
+  const key = 'consoleTabs@x';
+  s.saveTabs({ key, add: [{ id: 'a', shell: 'claude', kind: 'claude' }, { id: 'b', shell: 'pwsh', kind: 'codex', resume: 'old' }] });
+  const tabs = () => JSON.parse(s.getSettings().settings[key]);
+  s.setConversation(key, 'a', 'claude', 'abc');
+  s.setConversation(key, 'b', 'claude', 'not-its-cli');
+  s.setConversation(key, 'gone', 'claude', 'zzz');
+  assert.deepEqual(tabs().map(t => [t.id, t.resume, t.blank]), [['a', 'abc', false], ['b', 'old', undefined]]);
+  s.setConversation(key, 'a', 'claude', ''); // cleared: nothing to resume yet
+  assert.deepEqual([tabs()[0].resume, tabs()[0].blank], ['', true]);
+  s.close();
+});

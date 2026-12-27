@@ -12,6 +12,8 @@ export type Env = {
 	shell: string;
 	server?: string;
 	app?: boolean;
+	/** A server with passkey login, on another machine than the browser. */
+	remote?: boolean;
 	browser?: BrowserState;
 	version?: string;
 	/** Folder of the System section (installs and updates of AI CLIs). */

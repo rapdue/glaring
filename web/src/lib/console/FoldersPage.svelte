@@ -145,7 +145,7 @@
 						</span>
 					{/if}
 					{#if x.gitError}<span class="flex-none font-mono text-xs font-normal text-err" title={x.gitError}>{t.broken_git()}</span>{/if}
-					<button class="flex size-5 flex-none items-center justify-center rounded-md text-dim opacity-0 transition-all group-hover:opacity-100 hover:bg-hover-2 hover:text-foreground" title={t.open_in_explorer()} onclick={(e) => (e.stopPropagation(), revealPath(x.path))}><FolderOpen class="size-[13px]" /></button>
+					<button class="flex size-5 flex-none items-center justify-center rounded-md text-dim opacity-0 transition-all group-hover:opacity-100 hover:bg-hover-2 hover:text-foreground" title={t.open_in_explorer()} data-desktop onclick={(e) => (e.stopPropagation(), revealPath(x.path))}><FolderOpen class="size-[13px]" /></button>
 					<button
 						class="flex size-5 flex-none items-center justify-center rounded-md text-[15px] font-normal text-dim opacity-0 transition-all group-hover:opacity-100 hover:bg-blue hover:text-white"
 						title={t.open_console_here()}

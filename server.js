@@ -13,6 +13,8 @@ const instance = require('./instance');
 const { createMcp, mcpConfig } = require('./mcp');
 const zlib = require('zlib');
 const { hostAllowed, originAllowed, parseHosts } = require('./hosts');
+const { createAuth } = require('./auth');
+const { createGate } = require('./server-auth');
 const EXTRA_HOSTS = parseHosts(process.env.HEARTH_HOSTS);
 const { listContainers } = require('./containers');
 const { prepareClone } = require('./clone');
@@ -38,6 +40,14 @@ const getStore = () => (store ||= openStore());
 const VERSION = require('./package.json').version; // shown next to the name in the top bar
 const PORT = process.env.PORT || 4455;
 const HOST = process.env.HOST || '127.0.0.1';
+
+// Set: a server reachable over the network at this address, with passkey login for everything.
+const PUBLIC_URL = process.env.HEARTH_PUBLIC_URL || '';
+const auth = PUBLIC_URL ? createAuth({ store: getStore(), url: PUBLIC_URL }) : null;
+const gate = auth && createGate({ auth, hookToken: req => hasHookToken(req), onRevoked: () => closeRevoked() });
+if (auth) EXTRA_HOSTS.push(auth.host);
+// Open folders or programs on the desktop of the machine, or open the server to the machine's network.
+const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'browseraccess', 'appupdateact']);
 
 // VS Code's command line, started without a shell (paths are passed as they are).
 // Windows: code.cmd only runs Code.exe with cli.js (in a versioned folder), so run those directly.
@@ -73,7 +83,7 @@ function git(cwd, args) {
 // The UI: a single-page app built from web/ (npm run web:build) into web/build. Its pages are
 // routes of the app; files under /_app/immutable/ have content hashes in their names.
 const WEB = path.join(__dirname, 'web', 'build');
-const WEB_ROUTES = ['/', '/folders', '/history', '/settings', '/analytics', '/git'];
+const WEB_ROUTES = ['/', '/folders', '/history', '/settings', '/analytics', '/git', '/login', '/setup'];
 const MIME = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.json': 'application/json', '.txt': 'text/plain', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 // Text files go out compressed, which matters over a network; fonts (woff2) and images already are.
 const gzipped = new Map(); // file -> { mtime, data }
@@ -140,7 +150,7 @@ const api = {
     await latestRelease(true);
     return appUpdater.check();
   },
-  settings() { const s = getStore(); return { ...s.getSettings(), file: s.file, env: { platform: process.platform, home: os.homedir(), shell: WIN && winPowerShell() === 'powershell.exe' ? 'powershell' : DEFAULT_SHELL, server: SERVER_ID, version: VERSION, systemDir: systemDir(), app: !!TOKEN, browser: TOKEN ? browserState() : null } }; },
+  settings() { const s = getStore(); return { ...s.getSettings(), file: s.file, env: { platform: process.platform, home: os.homedir(), shell: WIN && winPowerShell() === 'powershell.exe' ? 'powershell' : DEFAULT_SHELL, server: SERVER_ID, version: VERSION, systemDir: systemDir(), app: !!TOKEN, browser: TOKEN ? browserState() : null, remote: !!gate } }; },
   savesettings(p) {
     const out = getStore().saveSettings(p);
     if (p.set && ('agentHooks' in p.set || 'agentHooksCli' in p.set)) syncAgentHooks();
@@ -740,6 +750,7 @@ const handler = async (req, res) => {
   // Only loopback names (and HEARTH_HOSTS), and no requests sent by other sites' pages.
   if (!hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS)) return send(res, 403, { error: 'Hearth: host not allowed (HEARTH_HOSTS)' });
   const url = new URL(req.url, 'http://localhost');
+  if (gate && gate.handle(req, res, url)) return;
   if (url.pathname === '/api/agentstate') return agentState(req, res, url);
   if (url.pathname === '/api/mcp') return hasHookToken(req) ? mcp(req, res) : send(res, 403, { error: 'forbidden' });
   if (url.pathname === '/api/exec') {
@@ -763,6 +774,7 @@ const handler = async (req, res) => {
     const name = url.pathname.slice(5);
     const fn = api[name];
     if (!fn) return send(res, 404, { error: 'not found' });
+    if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
@@ -831,7 +843,8 @@ async function agentState(req, res, url) {
   if (state && ptySessions.setState(tab, state, url.searchParams.get('cli') || '')) agentStates.set(tab, state);
   // After the state, which tells the window which CLI runs in the tab.
   const conversation = conversationOf(url.searchParams.get('event'), data, url.searchParams.get('cli') || '');
-  if (conversation !== null) ptySessions.converse(tab, conversation, url.searchParams.get('cli'));
+  const cli = url.searchParams.get('cli');
+  if (conversation !== null && ptySessions.converse(tab, conversation, cli)) getStore().setConversation('consoleTabs@' + SERVER_ID, tab, cli, conversation);
   // Off by default: the tab then stays in the section it was started in.
   if (getStore().getSettings().settings.autoMove === '1') ptySessions.follow(tab, data, url.searchParams.get('cli') || '');
   send(res, 200, {});
@@ -846,7 +859,12 @@ function syncAgentHooks() {
   } catch (e) { console.error('Hearth: hooks: ' + e.message); }
 }
 const wss = new WebSocketServer({ noServer: true });
+// A login that ended takes its terminals' connections with it (the processes keep running).
+function closeRevoked() {
+  for (const ws of wss.clients) if (!gate.valid(ws.login)) ws.terminate();
+}
 wss.on('connection', (ws, req) => {
+  if (gate) ws.login = gate.tokenOf(req);
   const u = new URL(req.url, 'http://localhost');
   const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
   const session = ptySessions.attach({
@@ -896,7 +914,8 @@ function listen(srv, port, host, gated) {
   srv.on('connection', s => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
   srv.on('upgrade', (req, socket, head) => {
     if (new URL(req.url, 'http://localhost').pathname !== '/ws/pty' || (gated && !hasToken(req))
-      || !hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS)) { socket.destroy(); return; }
+      || !hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS)
+      || (gate && !gate.upgradeAllowed(req))) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
   });
   return new Promise((resolve, reject) => {
@@ -967,7 +986,16 @@ function onBrowserAccess(fn) { browserListeners.add(fn); }
 
 // Ctrl+C and kill end through exit, so the lock file is removed.
 if (require.main === module) for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
-if (require.main === module) start().then(p => console.log(`Hearth: http://${HOST}:${p} (id ${SERVER_ID})`), e => {
+// `node server.js setup-link`, on the server itself: a link to register a passkey.
+if (require.main === module && process.argv[2] === 'setup-link') {
+  if (!auth) { console.error('Set HEARTH_PUBLIC_URL to the address of this server.'); process.exit(1); }
+  console.log(`Open this within 15 minutes to register a passkey:\n\n  ${auth.createSetupLink().url}\n`);
+  process.exit(0);
+}
+if (require.main === module) start().then(p => {
+  console.log(`Hearth: http://${HOST}:${p} (id ${SERVER_ID})`);
+  if (auth && !auth.passkeys().length) console.log('Hearth: no passkey yet. Register one with: node server.js setup-link');
+}, e => {
   if (e.code !== 'EHEARTHRUNNING') throw e;
   console.error(e.message + '.');
   console.error(e.holder.app

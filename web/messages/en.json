@@ -268,5 +268,21 @@
 	"questions_open_hint": "{count} left open",
 	"notify_questions": "Has questions for you",
 	"questions_lost": "These questions are from before the restart. Submitting types the answers into the session as a message.",
-	"questions_not_ready": "The AI CLI is not ready. Wait until it runs and asks for no confirmation, then submit again."
+	"questions_not_ready": "The AI CLI is not ready. Wait until it runs and asks for no confirmation, then submit again.",
+	"login_title": "Log in to this server",
+	"login_passkey": "Log in with a passkey",
+	"login_lost": "Lost all passkeys? Run \"hearth setup-link\" on the server.",
+	"setup_title": "Register a passkey",
+	"setup_register": "Register passkey",
+	"setup_invalid": "This setup link is not valid (any more). Make a new one on the server with \"hearth setup-link\".",
+	"passkey_name": "Name of this passkey",
+	"passkeys": "Passkeys",
+	"passkey_add": "Add a passkey on this device",
+	"passkey_remove_confirm": "Remove the passkey \"{name}\"? Devices logged in with it are logged out.",
+	"add": "Add",
+	"remove": "Remove",
+	"last_used": "Last used {when}",
+	"logged_in": "Logged in",
+	"this_device": "This device",
+	"log_out": "Log out"
 }

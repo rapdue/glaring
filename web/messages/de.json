@@ -268,5 +268,21 @@
 	"questions_open_hint": "{count} noch offen",
 	"notify_questions": "Hat Fragen an dich",
 	"questions_lost": "Diese Fragen sind von vor dem Neustart. Beim Absenden werden die Antworten als Nachricht in die Session getippt.",
-	"questions_not_ready": "Die AI-CLI ist gerade nicht bereit. Warte, bis sie läuft und nichts bestätigt haben will, dann sende nochmals."
+	"questions_not_ready": "Die AI-CLI ist gerade nicht bereit. Warte, bis sie läuft und nichts bestätigt haben will, dann sende nochmals.",
+	"login_title": "An diesem Server anmelden",
+	"login_passkey": "Mit Passkey anmelden",
+	"login_lost": "Alle Passkeys verloren? Auf dem Server «hearth setup-link» ausführen.",
+	"setup_title": "Passkey registrieren",
+	"setup_register": "Passkey registrieren",
+	"setup_invalid": "Dieser Einrichtungslink ist nicht (mehr) gültig. Auf dem Server mit «hearth setup-link» einen neuen erzeugen.",
+	"passkey_name": "Name dieses Passkeys",
+	"passkeys": "Passkeys",
+	"passkey_add": "Passkey auf diesem Gerät hinzufügen",
+	"passkey_remove_confirm": "Passkey «{name}» entfernen? Damit angemeldete Geräte werden abgemeldet.",
+	"add": "Hinzufügen",
+	"remove": "Entfernen",
+	"last_used": "Zuletzt benutzt {when}",
+	"logged_in": "Angemeldet",
+	"this_device": "Dieses Gerät",
+	"log_out": "Abmelden"
 }

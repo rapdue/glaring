@@ -14,6 +14,8 @@ function query(params?: Params) {
 }
 
 async function parse<T>(r: Response): Promise<T> {
+	// Only a remote server answers 401: the login ended.
+	if (r.status === 401 && !['/login', '/setup'].includes(location.pathname)) location.assign('/login');
 	let j: unknown;
 	try {
 		j = await r.json();

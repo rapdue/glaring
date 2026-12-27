@@ -31,6 +31,9 @@ function openStore(file = path.join(dataDir(), 'hearth.db')) {
     create table if not exists settings (key text primary key, value text not null);
     create table if not exists ai_time (day text not null, kind text not null, sec integer not null default 0, primary key (day, kind));
     create table if not exists section_time (day text not null, dir text not null, sec integer not null default 0, primary key (day, dir));
+    create table if not exists passkeys (id text primary key, public_key blob not null, counter integer not null, name text not null, created integer not null, used integer not null);
+    create table if not exists logins (hash text primary key, passkey text not null, label text not null, created integer not null, used integer not null);
+    create table if not exists setup_links (hash text primary key, expires integer not null);
   `);
   const q = {
     initialized: db.prepare(`select 1 from meta where key = 'initialized'`),
@@ -55,8 +58,46 @@ function openStore(file = path.join(dataDir(), 'hearth.db')) {
   const valid = (k, v) => typeof k === 'string' && k.length > 0 && k.length <= MAX_KEY && (v === null || (typeof v === 'string' && v.length <= MAX_VALUE));
   const dayTotals = day => Object.fromEntries(q.day.all(day).map(r => [r.kind, r.sec]));
 
+  // Login of a server reachable over the network (auth.js). Times in ms; tokens come in as hashes.
+  const a = {
+    addSetup: db.prepare(`insert into setup_links (hash, expires) values (?, ?)`),
+    setup: db.prepare(`select expires from setup_links where hash = ?`),
+    takeSetup: db.prepare(`delete from setup_links where hash = ?`),
+    dropSetups: db.prepare(`delete from setup_links where expires <= ?`),
+    addPasskey: db.prepare(`insert into passkeys (id, public_key, counter, name, created, used) values (?, ?, ?, ?, ?, ?)`),
+    passkey: db.prepare(`select id, public_key as publicKey, counter, name, created, used from passkeys where id = ?`),
+    passkeys: db.prepare(`select id, name, created, used from passkeys order by created`),
+    usePasskey: db.prepare(`update passkeys set counter = ?, used = ? where id = ?`),
+    removePasskey: db.prepare(`delete from passkeys where id = ?`),
+    addSession: db.prepare(`insert into logins (hash, passkey, label, created, used) values (?, ?, ?, ?, ?)`),
+    session: db.prepare(`select passkey, label, created, used from logins where hash = ?`),
+    sessions: db.prepare(`select hash, passkey, label, created, used from logins order by used desc`),
+    touchSession: db.prepare(`update logins set used = ? where hash = ?`),
+    removeSession: db.prepare(`delete from logins where hash = ?`),
+    removeSessionsOf: db.prepare(`delete from logins where passkey = ?`),
+  };
+  const auth = {
+    addSetup(hash, expires, now) { a.dropSetups.run(now); a.addSetup.run(hash, expires); },
+    setupExpires: hash => a.setup.get(hash)?.expires || 0,
+    // true for the one caller that used the link up.
+    takeSetup: hash => a.takeSetup.run(hash).changes === 1,
+    addPasskey({ id, publicKey, counter, name, at }) { a.addPasskey.run(id, publicKey, counter, name, at, at); },
+    passkey: id => a.passkey.get(id) || null,
+    passkeys: () => a.passkeys.all(),
+    usePasskey(id, counter, at) { a.usePasskey.run(counter, at, id); },
+    removePasskey(id) { tx(() => { a.removeSessionsOf.run(id); a.removePasskey.run(id); }); },
+    addSession({ hash, passkey, label, at }) { a.addSession.run(hash, passkey, label, at, at); },
+    session: hash => a.session.get(hash) || null,
+    sessions: () => a.sessions.all(),
+    touchSession(hash, at) { a.touchSession.run(at, hash); },
+    removeSession(hash) { a.removeSession.run(hash); },
+    // Everything about logins, for the tests.
+    dump: () => ['passkeys', 'logins', 'setup_links'].map(t => db.prepare(`select * from ${t}`).all()),
+  };
+
   return {
     file,
+    auth,
     // { initialized, settings: {key: string} }
     getSettings() { return { initialized: !!q.initialized.get(), settings: settings() }; },
 
@@ -95,6 +136,15 @@ function openStore(file = path.join(dataDir(), 'hearth.db')) {
         if (valid(key, value)) q.put.run(key, value);
         return { value };
       });
+    },
+
+    // The conversation an AI CLI reported for its tab ('' = nothing to resume). The windows save it
+    // too, but none may be open, as on a remote server.
+    setConversation(key, id, cli, conversation) {
+      let list = [];
+      try { list = JSON.parse(settings()[key] || '[]'); } catch {}
+      const tab = list.find(t => t.id === id);
+      if (tab && (tab.kind || tab.shell) === cli) this.saveTabs({ key, update: [{ ...tab, resume: conversation, blank: !conversation }] });
     },
 
     // ticks: {tabId: {kind, secs: [epoch seconds the tab was working]}}. A second already counted

@@ -1,0 +1,4 @@
+# A fresh Ubuntu server with systemd, for test/install.sh.
+FROM docker.io/library/ubuntu:24.04
+RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q systemd systemd-sysv dbus dbus-user-session curl ca-certificates git
+CMD ["/sbin/init"]

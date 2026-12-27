@@ -1,0 +1,134 @@
+// Login of a Hearth server that is reachable over the network (HEARTH_PUBLIC_URL): passkeys only.
+// The first passkey is registered through a setup link made on the server itself (over SSH), which
+// is also the way back in when all passkeys are lost. Tokens are stored as hashes only.
+const crypto = require('crypto');
+const { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } = require('@simplewebauthn/server');
+
+const SETUP_TTL = 15 * 60 * 1000;
+const SESSION_IDLE = 30 * 24 * 3600 * 1000;
+const CEREMONY_TTL = 5 * 60 * 1000;
+// Logins can be started by anyone: the oldest open ones are dropped beyond this.
+const MAX_CEREMONIES = 100;
+
+const random = () => crypto.randomBytes(32).toString('base64url');
+const hash = token => crypto.createHash('sha256').update(String(token || '')).digest('hex');
+
+/**
+ * {origin, rpID, host} of the address browsers use. Passkeys need HTTPS and a host name;
+ * http is accepted for localhost, where browsers allow them without.
+ */
+function publicUrl(url) {
+  const fail = why => { throw new Error(`HEARTH_PUBLIC_URL ${why}: ${url || '(empty)'}`); };
+  let u;
+  try { u = new URL(url); } catch { fail('is not a URL'); }
+  const host = u.hostname;
+  if (!(u.protocol === 'https:' || (u.protocol === 'http:' && host === 'localhost'))) fail('must start with https://');
+  if (host.startsWith('[') || /^[\d.]+$/.test(host)) fail('needs a host name, not an IP address');
+  if (u.pathname !== '/' || u.search || u.hash) fail('must be an address without a path');
+  return { origin: u.origin, rpID: host, host };
+}
+
+function createAuth({ store, url, now = Date.now }) {
+  const { origin, rpID, host } = publicUrl(url);
+  const db = store.auth;
+  const ceremonies = new Map();
+
+  function begin(ceremony) {
+    for (const [id, c] of ceremonies) if (c.expires < now()) ceremonies.delete(id);
+    while (ceremonies.size >= MAX_CEREMONIES) ceremonies.delete(ceremonies.keys().next().value);
+    const id = random();
+    ceremonies.set(id, { ...ceremony, expires: now() + CEREMONY_TTL });
+    return id;
+  }
+
+  // Each challenge is answered once.
+  function take(id, type) {
+    const c = ceremonies.get(id);
+    ceremonies.delete(id);
+    if (!c || c.type !== type || c.expires < now()) throw new Error('This request has expired, try again');
+    return c;
+  }
+
+  const setupValid = token => db.setupExpires(hash(token)) > now();
+
+  function session(token) {
+    const key = hash(token), s = token ? db.session(key) : null;
+    if (!s) return null;
+    if (now() - s.used > SESSION_IDLE) { db.removeSession(key); return null; }
+    db.touchSession(key, now());
+    return { id: key.slice(0, 16), label: s.label, passkey: s.passkey };
+  }
+
+  function openSession(passkey, label) {
+    const token = random();
+    db.addSession({ hash: hash(token), passkey, label: String(label || '').slice(0, 200), at: now() });
+    return { token };
+  }
+
+  return {
+    origin,
+    host,
+    setupValid,
+    session,
+
+    createSetupLink() {
+      const token = random(), expires = now() + SETUP_TTL;
+      db.addSetup(hash(token), expires, now());
+      return { token, expires, url: `${origin}/setup#${token}` };
+    },
+
+    async registrationOptions({ setup = '', session: current = '' } = {}) {
+      if (!setupValid(setup) && !session(current)) throw new Error('Not allowed to add a passkey');
+      const options = await generateRegistrationOptions({
+        rpName: 'Hearth',
+        rpID,
+        userName: 'hearth',
+        userDisplayName: `Hearth (${host})`,
+        attestationType: 'none',
+        excludeCredentials: db.passkeys().map(p => ({ id: p.id })),
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      });
+      return { ceremony: begin({ type: 'register', challenge: options.challenge, setup, session: current }), options };
+    },
+
+    async register({ ceremony, response, name, label }) {
+      const c = take(ceremony, 'register');
+      const { verified, registrationInfo } = await verifyRegistrationResponse({
+        response, expectedChallenge: c.challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
+      });
+      if (!verified) throw new Error('Passkey not accepted');
+      // Taken only now: a cancelled or failed attempt leaves the link usable.
+      if (!(setupValid(c.setup) && db.takeSetup(hash(c.setup))) && !session(c.session)) throw new Error('Not allowed to add a passkey');
+      const { id, publicKey, counter } = registrationInfo.credential;
+      db.addPasskey({ id, publicKey, counter, name: String(name || 'Passkey').slice(0, 100), at: now() });
+      // The login is listed by its browser, the passkey by its name.
+      return openSession(id, label || name);
+    },
+
+    async loginOptions() {
+      const options = await generateAuthenticationOptions({ rpID, userVerification: 'required' });
+      return { ceremony: begin({ type: 'login', challenge: options.challenge }), options };
+    },
+
+    async login({ ceremony, response, label }) {
+      const c = take(ceremony, 'login');
+      const passkey = db.passkey(String(response?.id || ''));
+      if (!passkey) throw new Error('Unknown passkey');
+      const { verified, authenticationInfo } = await verifyAuthenticationResponse({
+        response, expectedChallenge: c.challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
+        credential: { id: passkey.id, publicKey: new Uint8Array(passkey.publicKey), counter: passkey.counter },
+      });
+      if (!verified) throw new Error('Login failed');
+      db.usePasskey(passkey.id, authenticationInfo.newCounter, now());
+      return openSession(passkey.id, label);
+    },
+
+    logout(token) { db.removeSession(hash(token)); },
+    sessions: () => db.sessions().filter(s => now() - s.used <= SESSION_IDLE).map(({ hash: h, ...s }) => ({ id: h.slice(0, 16), ...s })),
+    revokeSession(id) { for (const s of db.sessions()) if (s.hash.slice(0, 16) === id) db.removeSession(s.hash); },
+    passkeys: () => db.passkeys().map(({ id, name, created, used }) => ({ id, name, created, used })),
+    removePasskey(id) { db.removePasskey(id); },
+  };
+}
+
+module.exports = { createAuth, publicUrl, SETUP_TTL, SESSION_IDLE };

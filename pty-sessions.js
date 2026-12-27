@@ -291,10 +291,11 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
   // The AI CLI's conversation, from a hook event ('' = none to resume): the windows save it with the tab.
   function converse(id, conversation, cli) {
     const s = id && sessions.get(id);
-    if (!s || nested(s, cli)) return;
+    if (!s || nested(s, cli)) return false;
     s.conversation = conversation;
     s.conversationCli = cli;
     for (const l of s.listeners) if (l.conversation) l.conversation(conversation, cli);
+    return true;
   }
 
   // Tells the attached windows the pty's size, except the one that set it.

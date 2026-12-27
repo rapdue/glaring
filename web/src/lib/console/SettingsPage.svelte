@@ -10,6 +10,7 @@
 	import { FONT_SIZES, termFont } from './tab.svelte.js';
 	import AgentIcon from './AgentIcon.svelte';
 	import PageHead from './PageHead.svelte';
+	import RemoteDevices from './RemoteDevices.svelte';
 	import CliVersion from './CliVersion.svelte';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -209,7 +210,7 @@
 						</select>
 					</div>
 				{/if}
-				{#if settings.env.platform === 'win32'}
+				{#if settings.env.platform === 'win32' && !settings.env.remote}
 					<div class={row}>
 						<span class={lab}>{t.reveal_reuse()}<span class={desc}>{t.reveal_reuse_desc()}</span></span>
 						<Switch checked={settings.get('revealReuse') === '1'} onCheckedChange={(on) => settings.set('revealReuse', on ? '1' : '0')} data-set="revealReuse" />
@@ -312,6 +313,8 @@
 				</div>
 			</div>
 		</section>
+
+		{#if settings.env.remote}<RemoteDevices />{/if}
 
 		<section>
 			<div class={head}>{t.data()}</div>

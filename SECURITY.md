@@ -1,8 +1,27 @@
 # Security
 
-Hearth runs commands on the machine it runs on and has no login. It is meant for one user on
-their own computer: it listens on 127.0.0.1 and answers only loopback host names (and the names
-in `HEARTH_HOSTS`). Running it reachable from a network is not supported.
+Hearth runs commands on the machine it runs on. It is meant for one user.
+
+**On your own computer** (the default) it has no login: it listens on 127.0.0.1 and answers only
+loopback host names (and the names in `HEARTH_HOSTS`). Do not make this mode reachable from a
+network.
+
+**As a remote server** (`HEARTH_PUBLIC_URL`, see the README) it is made to be reachable over
+HTTPS:
+
+- Every request and every terminal connection needs a login, whatever address it comes from.
+- The login is a passkey with user verification; there are no passwords. Logins end after 30
+  days without use, and when removed in the settings. Only hashes of tokens are stored.
+- A first passkey can only be registered through a link made on the server (`hearth setup-link`,
+  valid once, 15 minutes).
+
+Limits to know:
+
+- A login gives full control of the server's `hearth` user.
+- The terminals, and so the AI agents, run as the same user as Hearth itself. A program there can
+  change Hearth's database and code, for example to add a passkey. Treat the whole server as the
+  boundary: keep nothing on it that the agents must not reach.
+- TLS is the reverse proxy's job (the install script sets up Caddy).
 
 ## Reporting a problem
 

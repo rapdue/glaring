@@ -80,7 +80,7 @@
 			{/each}
 		</div>
 		<button class="rounded-md border border-link-border bg-link-bg px-2.5 py-1 text-xs font-medium text-link transition-colors hover:border-blue hover:bg-blue hover:text-white" title={t.open_folder_in_vscode()} onclick={() => openInEditor(list?.path || dir)} data-vsc-dir>↗ VS Code</button>
-		<button class="flex size-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground" title={t.open_in_explorer()} onclick={() => revealPath(list?.path || dir)}><FolderOpen class="size-4" /></button>
+		<button class="flex size-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground" title={t.open_in_explorer()} data-desktop onclick={() => revealPath(list?.path || dir)}><FolderOpen class="size-4" /></button>
 		<button class="flex size-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground" title={t.close_esc()} onclick={onclose} data-close-files><X class="size-4" /></button>
 	</div>
 	<div class="flex min-h-0 flex-1">
