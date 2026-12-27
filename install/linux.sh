@@ -63,7 +63,8 @@ say 'User hearth'
 id hearth >/dev/null 2>&1 || useradd --create-home --shell /bin/bash hearth
 HOME_DIR=$(getent passwd hearth | cut -d: -f6)
 APP=$HOME_DIR/hearth
-as_hearth() { runuser -u hearth -- env HOME="$HOME_DIR" "$@"; }
+# --pty: what runs as hearth, which the AI agents can change, never gets root's terminal.
+as_hearth() { runuser --pty -u hearth -- env HOME="$HOME_DIR" "$@"; }
 # AI CLIs installed with npm -g go to the user's own folder: there is no sudo.
 grep -q '^prefix=' "$HOME_DIR/.npmrc" 2>/dev/null || as_hearth sh -c 'echo "prefix=$HOME/.npm-global" >> "$HOME/.npmrc"'
 grep -q '.npm-global' "$HOME_DIR/.profile" 2>/dev/null || as_hearth sh -c 'echo "PATH=\"\$HOME/.npm-global/bin:\$HOME/.local/bin:\$PATH\"" >> "$HOME/.profile"'
@@ -96,7 +97,8 @@ UNIT
 cat > /usr/local/bin/hearth <<'CMD'
 #!/bin/sh
 # hearth setup-link | update [--ref REF] | status | logs | restart
-[ "$(id -un)" = hearth ] || exec runuser -u hearth -- "$0" "$@"
+# --pty: what runs as hearth, which the AI agents can change, never gets the terminal of root.
+[ "$(id -un)" = hearth ] || exec runuser --pty -u hearth -- "$0" "$@"
 export HOME="$(getent passwd hearth | cut -d: -f6)" XDG_RUNTIME_DIR="/run/user/$(id -u)"
 cd "$HOME/hearth" || exit 1
 case "$1" in

@@ -35,6 +35,9 @@ wait_for "$(https /login) | grep -q 200"
 check 'login page over HTTPS' "$(https /login) | grep -q 200"
 check 'API needs a login' "$(https /api/settings) | grep -q 401"
 check 'setup link' "hearth setup-link | grep -q https://$DOMAIN/setup#"
+# Also from a terminal of root, which must not be handed to what runs as hearth.
+podman exec -t "$NAME" hearth setup-link | grep -q "https://$DOMAIN/setup#" && ok 'setup link in a terminal'
+check 'the files written by the installer are whole' 'grep -qx "HEARTH_PUBLIC_URL=https://'"$DOMAIN"'" /home/hearth/.config/hearth/server.env && grep -qx "WantedBy=default.target" /home/hearth/.config/systemd/user/hearth.service'
 if run 'runuser -u hearth -- bwrap --ro-bind / / --unshare-net true' >/dev/null 2>&1; then ok 'bubblewrap works'; else echo '  --  bubblewrap does not work in this container (check on a real server)'; fi
 
 podman restart "$NAME" >/dev/null

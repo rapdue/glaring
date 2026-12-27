@@ -104,9 +104,11 @@ Ubuntu 24.04 server (2 vCPU and 4 GB RAM are a sensible minimum) and a host name
 points at it. On the server, as root:
 
 ```sh
-git clone https://github.com/rapdue/hearth.git /tmp/hearth
-bash /tmp/hearth/install/linux.sh --domain hearth.example.ch
+d=$(mktemp -d) && git clone https://github.com/rapdue/hearth.git "$d" && bash "$d/install/linux.sh" --domain hearth.example.ch
 ```
+
+Always clone into a new folder like this: a fixed path in `/tmp` could be prepared by a program on
+the server, and you run the script as root.
 
 The script installs Node, [Caddy](https://caddyserver.com) for HTTPS and the packages of Claude
 Code's sandbox, creates the user `hearth` (without sudo), runs Hearth as its service and prints a
