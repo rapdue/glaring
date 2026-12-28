@@ -11,7 +11,8 @@ browser tab, and comes back after a restart.
 
 ## Features
 
-- **Clickable links.** A URL a program prints opens in the browser.
+- **Clickable links.** A URL a program prints opens in the browser, a local folder in the file
+  manager and a local file in VS Code (at its line, as in `server.js:42`).
 - **Consoles per project.** PowerShell, cmd, Git Bash, WSL, bash, zsh or fish, and the AI CLIs
   [Claude Code](https://github.com/anthropics/claude-code), Antigravity (`agy`),
   [GitHub Copilot CLI](https://github.com/github/copilot-cli), [OpenAI Codex](https://github.com/openai/codex)

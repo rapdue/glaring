@@ -7,6 +7,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import '@xterm/xterm/css/xterm.css';
 import './fonts/fonts.css';
+import { linkPaths } from './path-links.js';
 import { agentOfCommand, detectInOutput, detectInTitle, isAgent, isShellTitle } from '#lib/agents.js';
 import { t } from '#lib/i18n.svelte.js';
 import { settings } from '#lib/settings.svelte.js';
@@ -106,6 +107,8 @@ export class Tab {
 	readonly cwd: string;
 	readonly shell: string;
 	moved = $state('');
+	/** Folder the shell or AI CLI last reported ('' = none yet). */
+	#folder = '';
 	title = $state('');
 	customTitle = $state(false);
 	/** The AI CLI running in the tab ('' = a shell). */
@@ -193,6 +196,7 @@ export class Tab {
 		this.fit = new FitAddon();
 		this.term.loadAddon(this.fit);
 		this.term.loadAddon(new WebLinksAddon(linkHandler.activate));
+		linkPaths(this.term, () => [this.#folder, this.moved, this.cwd]);
 		this.term.open(this.el);
 		skipHiddenSelectionDraws(this.term);
 		this.#measureWithFont();
@@ -475,6 +479,7 @@ export class Tab {
 			if (!m.fresh) this.term.reset();
 			// A new pty has no call waiting; the questions of a running one are sent again.
 			if (m.fresh) {
+				this.#folder = '';
 				this.#atShell = false;
 				this.#waiting = false;
 				if (this.ask) this.askLost = true;
@@ -529,6 +534,7 @@ export class Tab {
 				this.#host.saveMeta();
 			}
 		} else if (m.type === 'folder') {
+			this.#folder = m.dir!;
 			this.#host.follow(this, m.dir!, !!m.create);
 		} else if (m.type === 'data') {
 			const data = m.data || '';

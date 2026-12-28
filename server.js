@@ -8,6 +8,7 @@ const { WebSocketServer } = require('ws');
 const { createPtySessions, listShells, loginShell, winPowerShell } = require('./pty-sessions');
 const { CLI_VERSIONS, checkVersions } = require('./cli-versions');
 const { openStore, dataDir } = require('./store');
+const { resolvePaths } = require('./local-paths');
 const { syncHooks, wantedHooks, stateOf, conversationOf } = require('./agent-hooks');
 const instance = require('./instance');
 const { createMcp, mcpConfig } = require('./mcp');
@@ -48,7 +49,7 @@ const auth = PUBLIC_URL ? createAuth({ store: getStore(), url: PUBLIC_URL }) : n
 const gate = auth && createGate({ auth, hookToken: req => hasHookToken(req), onRevoked: () => closeRevoked() });
 if (auth) EXTRA_HOSTS.push(auth.host);
 // Open folders or programs on the desktop of the machine, or open the server to the machine's network.
-const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'browseraccess', 'appupdateact']);
+const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'resolvepaths', 'browseraccess', 'appupdateact']);
 
 // VS Code's command line, started without a shell (paths are passed as they are).
 // Windows: code.cmd only runs Code.exe with cli.js (in a versioned folder), so run those directly.
@@ -328,6 +329,7 @@ const api = {
     if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) throw new Error('Folder not found: ' + target);
     return { cwd: target };
   },
+  async resolvepaths(p) { return resolvePaths(p); },
   async reveal(q) {
     const target = path.resolve(String(q.path || ''));
     if (!q.path || !fs.existsSync(target) || !fs.statSync(target).isDirectory()) throw new Error('Folder not found: ' + target);
@@ -787,7 +789,7 @@ const handler = async (req, res) => {
     const fn = api[name];
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
