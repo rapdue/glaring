@@ -40,7 +40,7 @@
      and the next clicks on + showed nothing. -->
 <DropdownMenu.Root bind:open={() => dropOpen, (o) => !o && menu.close()}>
 	<DropdownMenu.Portal>
-		<DropdownMenu.Content class={content} customAnchor={m && m.type !== 'color' ? m.anchor : null} side="bottom" align="start" sideOffset={4} collisionPadding={8} data-menu={m?.type}>
+		<DropdownMenu.Content class={content} customAnchor={m && dropOpen ? m.anchor : null} side="bottom" align="start" sideOffset={4} collisionPadding={8} data-menu={m?.type}>
 			{#if m?.type === 'new'}
 				<div class={heading} title={target}>
 					{t.new_in()} <span class="ml-0.5 inline-flex items-center gap-1 font-mono tracking-normal text-[#bbb] normal-case"><Folder class="size-[11px]" />{baseName(target)}</span>

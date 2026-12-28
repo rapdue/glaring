@@ -11,8 +11,9 @@
 	import GitBranch from '@lucide/svelte/icons/git-branch';
 	import { t } from '#lib/i18n.svelte.js';
 	import { con, type Group } from './store.svelte.js';
-	import { menu } from './menu.svelte.js';
+	import { at, menu } from './menu.svelte.js';
 	import InlineEdit from './InlineEdit.svelte';
+	import Worktree from './Worktree.svelte';
 	import TabCard from './TabCard.svelte';
 	import SubagentList from './SubagentList.svelte';
 	import { revealPath } from './actions.js';
@@ -25,7 +26,7 @@
 
 	const color = $derived(con.colorOf(g.key));
 	const col = $derived(con.collapsed.has(g.key));
-	const work = $derived(g.list.some((x) => x.working));
+	const work = $derived([g, ...g.kids].some((x) => x.list.some((tab) => tab.working)));
 	const gi = $derived(con.ginfo[g.key]);
 
 	// Git info only for the sections one sees: asked on showing and then every 10 s.
@@ -82,6 +83,11 @@
 		}}
 		ondragend={() => (drag.key = drag.over = '')}
 		onclick={() => con.toggleCollapse(g.key)}
+		oncontextmenu={(e) => {
+			if (renaming) return;
+			e.preventDefault();
+			menu.toggle({ type: 'repo', key: g.key, cwd: g.cwd, git: !!gi?.branch, anchor: at(e) });
+		}}
 		onkeydown={() => {}}
 	>
 		{#if col}<ChevronRight class="size-3.5 flex-none text-dim" />{:else}<ChevronDown class="size-3.5 flex-none text-dim" />{/if}
@@ -143,6 +149,11 @@
 	{#if !col && g.list.length}
 		<div class="flex flex-col gap-0.5 px-1.5 pt-1 pb-1.5">
 			{#each g.list as tab (tab.id)}<TabCard {tab} /><SubagentList {tab} />{/each}
+		</div>
+	{/if}
+	{#if !col && g.kids.length}
+		<div class="flex flex-col gap-0.5 px-1.5 pb-1.5">
+			{#each g.kids as kid (kid.key)}<Worktree g={kid} />{/each}
 		</div>
 	{/if}
 </div>

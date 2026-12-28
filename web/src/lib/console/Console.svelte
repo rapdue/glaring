@@ -36,6 +36,8 @@
 	import FoldersPage from './FoldersPage.svelte';
 	import SettingsPage from './SettingsPage.svelte';
 	import FilesView from './FilesView.svelte';
+	import RepoMenu from './RepoMenu.svelte';
+	import WorktreeDialog from './WorktreeDialog.svelte';
 	import AskView from './AskView.svelte';
 	import SubagentView from './SubagentView.svelte';
 	import { subagents } from './subagents.svelte.js';
@@ -386,6 +388,8 @@
 </div>
 
 <Menus />
+<RepoMenu />
+<WorktreeDialog />
 <HooksDialog />
 
 {#if logoOpen}

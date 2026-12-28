@@ -26,7 +26,7 @@ export function cmpVersion(a: string, b: string) {
 	return 0;
 }
 export type CliVersion = { cmd: string; version: string; latest: string; update: string; outdated: boolean };
-export type GInfo = { branch: string; ins: number; del: number; name: string; gone?: boolean };
+export type GInfo = { branch: string; ins: number; del: number; name: string; gone?: boolean; main?: string };
 /** Containers of a section's compose project; urls: web addresses of the running ones. */
 export type Pod = { running: number; total: number; services: string[]; engines?: string[]; urls?: string[] };
 /** A sidebar page (workspace) with its own sections, e.g. work and private. */
@@ -35,7 +35,7 @@ export type Page = { id: string; name: string };
 export const ALL = '__all__';
 export type SortMode = 'fixed' | 'alpha' | 'done';
 /** A section in the sidebar. `page`: its page's name when it is shown from another page (search). */
-export type Group = { key: string; cwd: string; name: string; list: Tab[]; page?: string };
+export type Group = { key: string; cwd: string; name: string; list: Tab[]; kids: Group[]; page?: string };
 
 const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const zeroSec = () => Object.fromEntries([...AGENT_IDS, 'shell'].map((k) => [k, 0])) as Record<string, number>;
@@ -183,7 +183,13 @@ class ConsoleStore implements TabHost {
 	}
 	/** Moves a section (key) to another page. */
 	moveToPage(key: string, page: string) {
-		if (page !== ALL) this.#assign(key, page);
+		if (page === ALL) return;
+		this.#assign(key, page);
+		// Its worktrees come along.
+		for (const s of this.secs) {
+			const main = this.ginfo[this.pk(s)]?.main;
+			if (main && this.pk(main) === key) this.#assign(this.pk(s), page);
+		}
 	}
 	/** Running and finished tabs per page, for the dots on the page bar. */
 	pageState(id: string) {
@@ -437,7 +443,10 @@ class ConsoleStore implements TabHost {
 		if (tab.id === this.act && this.page !== ALL) this.page = this.pageOf(k);
 		this.saveMeta();
 		this.#dropAuto(from);
-		this.fetchInfo(dir);
+		this.fetchInfo(dir).then(() => {
+			const main = this.ginfo[k]?.main;
+			if (main) this.uncollapse(this.pk(main));
+		});
 	}
 
 	/** Shows a tab in the section of its start folder again. */
@@ -726,12 +735,12 @@ class ConsoleStore implements TabHost {
 		for (const dir of this.secs) {
 			const key = this.pk(dir), name = baseName(dir);
 			if (q && !dir.toLowerCase().includes(q) && !(names[key] || name).toLowerCase().includes(q)) continue;
-			if (!groups.has(key)) groups.set(key, { key, cwd: dir, name, list: [] });
+			if (!groups.has(key)) groups.set(key, { key, cwd: dir, name, list: [], kids: [] });
 		}
 		for (const tab of this.tabs) {
 			const key = this.pk(tab.dir), gi = this.ginfo[key];
 			if (q && !tab.title.toLowerCase().includes(q) && !tab.dir.toLowerCase().includes(q) && !(gi?.branch || '').toLowerCase().includes(q)) continue;
-			if (!groups.has(key)) groups.set(key, { key, cwd: tab.dir, name: gi?.name || baseName(tab.dir), list: [] });
+			if (!groups.has(key)) groups.set(key, { key, cwd: tab.dir, name: gi?.name || baseName(tab.dir), list: [], kids: [] });
 			groups.get(key)!.list.push(tab);
 		}
 		// The search covers the open page only; the page ALL shows (and searches) every page,
@@ -743,17 +752,46 @@ class ConsoleStore implements TabHost {
 			if (this.pages.length > 1) g.page = pageName[p];
 			return true;
 		});
+		// A worktree whose repository has a section here is shown inside that one.
+		const shown = new Map(list.map((g) => [g.key, g]));
+		const top = list.filter((g) => {
+			const main = this.ginfo[g.key]?.main;
+			const parent = main ? shown.get(this.pk(main)) : undefined;
+			if (!parent || parent === g) return true;
+			parent.kids.push(g);
+			return false;
+		});
 		// fixed = order they were opened (drag to move), alpha = by name, done = sections with a
 		// finished tab first, most recent first, the rest as fixed.
 		if (this.sortMode === 'alpha') {
 			const nm = (g: Group) => (names[g.key] || g.name).toLowerCase();
-			return list.sort((a, b) => nm(a).localeCompare(nm(b)));
+			return top.sort((a, b) => nm(a).localeCompare(nm(b)));
 		}
 		if (this.sortMode === 'done') {
-			const d = (g: Group) => Math.max(0, ...g.list.filter((t) => t.unread && !t.working).map((t) => t.doneAt || 1));
-			return list.map((g, i) => [g, i] as const).sort((a, b) => d(b[0]) - d(a[0]) || a[1] - b[1]).map((x) => x[0]);
+			const d = (g: Group) => Math.max(0, ...[g, ...g.kids].flatMap((x) => x.list).filter((t) => t.unread && !t.working).map((t) => t.doneAt || 1));
+			return top.map((g, i) => [g, i] as const).sort((a, b) => d(b[0]) - d(a[0]) || a[1] - b[1]).map((x) => x[0]);
 		}
-		return list;
+		return top;
+	}
+
+	// ---- worktrees ----
+	/** Shows a worktree inside its repository's section (key), with a new terminal when asked. */
+	openWorktree(repo: string, dir: string, terminal = false) {
+		const k = this.pk(dir), page = this.pageOf(repo);
+		this.uncollapse(repo);
+		this.uncollapse(k);
+		if (terminal || !this.secs.some((s) => this.pk(s) === k)) {
+			if (!this.secs.some((s) => this.pk(s) === k)) this.secs = [...this.secs, dir];
+			this.#assign(k, page);
+			if (terminal || !this.#hasTabs(k)) this.addTab(dir, this.defShell);
+		}
+		this.fetchInfo(dir);
+	}
+	/** Removes a worktree with its terminals; nothing is closed when it cannot be removed. */
+	async removeWorktree(key: string, dir: string) {
+		await post('worktreeremove', { path: dir, check: true });
+		this.closeGroup(key);
+		await post('worktreeremove', { path: dir });
 	}
 
 	// ---- views ----

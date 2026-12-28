@@ -9,6 +9,7 @@ const { createPtySessions, listShells, loginShell, winPowerShell } = require('./
 const { CLI_VERSIONS, checkVersions } = require('./cli-versions');
 const { openStore, dataDir } = require('./store');
 const { resolvePaths } = require('./local-paths');
+const worktrees = require('./worktrees');
 const { syncHooks, wantedHooks, stateOf, conversationOf } = require('./agent-hooks');
 const instance = require('./instance');
 const { createMcp, mcpConfig } = require('./mcp');
@@ -431,8 +432,15 @@ const api = {
       const s1 = await git(dir, ['diff', '--shortstat']);
       const s2 = await git(dir, ['diff', '--cached', '--shortstat']);
       const add = (s, re) => +(re.exec(s1)?.[1] || 0) + +(re.exec(s2)?.[1] || 0);
-      return { branch, ins: add(s1, /(\d+) insertion/), del: add(s1, /(\d+) deletion/), name };
+      return { branch, ins: add(s1, /(\d+) insertion/), del: add(s1, /(\d+) deletion/), name, main: worktrees.mainCheckout(dir) };
     } catch { return { branch: '', ins: 0, del: 0, name }; }
+  },
+  async worktrees(q) { return { worktrees: await worktrees.list(q.repo) }; },
+  async worktreeadd(q) { return worktrees.add(q.repo, q.branch, q.base); },
+  // check: only says whether it could be removed, so that its terminals are not closed for nothing.
+  async worktreeremove(q) {
+    if (q.check) await worktrees.removable(q.path); else await worktrees.remove(q.path);
+    return { ok: true };
   },
   async claudeusage() {
     if (usageCache.at > Date.now() - 15000) return usageCache.val;
@@ -789,7 +797,7 @@ const handler = async (req, res) => {
     const fn = api[name];
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);

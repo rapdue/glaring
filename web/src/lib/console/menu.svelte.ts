@@ -1,10 +1,21 @@
-// The one pop-up of the console at a time: the "new console" menu of a folder, the sort menu or
-// the colour picker of a section. Opened next to the element that was clicked.
+// The one pop-up of the console at a time: the "new console" menu of a folder, the sort menu, the
+// colour picker of a section or the worktree menus. Opened next to the element that was clicked.
+
+type Point = { getBoundingClientRect: () => DOMRect };
+export const at = (e: MouseEvent): Point => {
+	const rect = new DOMRect(e.clientX, e.clientY, 0, 0);
+	return { getBoundingClientRect: () => rect };
+};
 
 export type MenuState =
 	| { type: 'new'; cwd: string; anchor: HTMLElement }
 	| { type: 'sort'; anchor: HTMLElement }
 	| { type: 'color'; key: string; anchor: HTMLElement }
+	// Right click: opened at the pointer, so the anchor is just a point.
+	| { type: 'repo'; key: string; cwd: string; git: boolean; anchor: Point }
+	| { type: 'worktree'; key: string; cwd: string; anchor: Point }
+	// Dialogs in the middle of the window.
+	| { type: 'wt-new' | 'wt-open'; key: string; cwd: string; anchor?: undefined }
 	| null;
 
 class Menu {
