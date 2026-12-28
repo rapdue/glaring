@@ -260,3 +260,19 @@ test('the + menu opens with one click again after picking from it', async ({ pag
 		}
 	}
 });
+
+test('a CLI installed while the page is open appears in the + menu', async ({ page }) => {
+	let installed = false;
+	await page.route('**/api/shells*', (route) =>
+		route.fulfill({ json: [{ id: 'shell', name: 'Shell', icon: '$_' }, ...(installed ? [{ id: 'claude', name: 'Claude Code', icon: '✦' }] : [])] })
+	);
+	await page.goto('/');
+	await page.locator('[data-newb]').click();
+	await expect(page.locator('[data-sh="shell"]')).toBeVisible();
+	await expect(page.locator('[data-sh="claude"]')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+
+	installed = true;
+	await page.locator('[data-newb]').click();
+	await expect(page.locator('[data-sh="claude"]')).toBeVisible();
+});

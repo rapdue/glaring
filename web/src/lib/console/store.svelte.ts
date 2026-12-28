@@ -260,12 +260,7 @@ class ConsoleStore implements TabHost {
 		get<{ today: { day: string; sec: Record<string, number> } }>('aitime', { days: 1 })
 			.then((j) => this.#applyAiTotals(j.today))
 			.catch(() => (this.#aiStore = false));
-		get<Shell[]>('shells')
-			.then((s) => {
-				if (Array.isArray(s) && s.length) this.shells = s;
-				this.shellsOk = true;
-			})
-			.catch(() => {});
+		this.loadShells();
 		this.fetchPodman();
 		this.loadCliVersions();
 		this.loadAppUpdate();
@@ -859,6 +854,17 @@ class ConsoleStore implements TabHost {
 	updateCli(c: CliVersion, name: string) {
 		const tab = this.systemTab(t.update_tab({ name }));
 		tab.pendingInput = c.update + '\r';
+	}
+
+	/** The shells and AI CLIs installed now: asked again when shown, so one installed meanwhile appears without a reload. */
+	async loadShells() {
+		try {
+			const s = await get<Shell[]>('shells');
+			if (Array.isArray(s) && s.length) this.shells = s;
+			this.shellsOk = true;
+		} catch {
+			/* keep */
+		}
 	}
 
 	async loadAiClis() {

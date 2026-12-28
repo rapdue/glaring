@@ -21,6 +21,9 @@
 		['done', t.sort_done()]
 	]);
 	const color = $derived(m?.type === 'color' ? con.colorOf(m.key) : '');
+	$effect(() => {
+		if (m?.type === 'new') con.loadShells();
+	});
 
 	function newTab(shell: string, resume = '', yolo = false) {
 		const cwd = m?.type === 'new' ? m.cwd : '';

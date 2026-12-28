@@ -21,6 +21,7 @@
 	let { onback, sideW = $bindable() }: { onback: () => void; sideW: string } = $props();
 
 	onMount(() => {
+		con.loadShells();
 		con.loadAiClis();
 		con.loadCliVersions();
 		con.loadAppUpdate();
