@@ -375,8 +375,14 @@
 	border: 1.5px solid color-mix(in srgb, var(--color-warn) 30%, transparent);
 	border-top-color: var(--color-warn-text);
 	border-radius: 50%;
-	animation: spin 0.8s linear infinite;
+	animation: spin 0.8s steps(8) infinite;
 	flex: none;
+}
+
+/* Endless animations move in few steps: a smooth one makes the browser draw at the screen's
+   rate the whole time an AI CLI works. */
+.animate-pulse {
+	animation-timing-function: steps(4);
 }
 
 /* Terminal panes: only the active one is shown */
