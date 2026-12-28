@@ -8,7 +8,8 @@ const MAX_ATTEMPTS = 60; // /auth calls of one address without a login, per wind
 
 // hookToken(req): the request carries the token of Hearth's own terminals.
 // onRevoked(): logins ended, open connections that used them must close.
-function createGate({ auth, hookToken, onRevoked, now = Date.now }) {
+// onRemoved(): a device or passkey was taken out of the list, maybe because somebody else had it.
+function createGate({ auth, hookToken, onRevoked, onRemoved = () => {}, now = Date.now }) {
   const secure = auth.origin.startsWith('https:');
   // __Host-: no other subdomain can set it.
   const COOKIE = secure ? '__Host-hearth_s' : 'hearth_s';
@@ -82,6 +83,7 @@ function createGate({ auth, hookToken, onRevoked, now = Date.now }) {
         if (p.session) auth.revokeSession(String(p.session));
         if (p.passkey) auth.removePasskey(String(p.passkey));
         onRevoked();
+        onRemoved();
         return reply(res, 200, { ok: true });
       }
       return reply(res, 404, { error: 'not found' });

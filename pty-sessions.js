@@ -131,7 +131,7 @@ function endWithShell(term) {
   };
 }
 
-function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir, platform = process.platform, env = process.env, hookEnv = () => ({}), startMode = () => '', mcpConfig = () => '' }) {
+function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir, platform = process.platform, env = process.env, hookEnv = () => ({}), startMode = () => '', mcpConfig = () => '', createMirror = null }) {
   const sessions = new Map();
   // Ids of question sets; a restart of the server must not reuse one a window still shows.
   let asked = Date.now();
@@ -140,6 +140,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     if (cols > 25 && rows > 5 && (cols !== sess.cols || rows !== sess.rows)) {
       sess.cols = cols; sess.rows = rows;
       try { sess.term.resize(cols, rows); } catch {}
+      sess.mirror?.resize(cols, rows);
       return true;
     }
     return false;
@@ -253,6 +254,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
           if (replies) term.write(replies);
         }
         sess.buf += out;
+        sess.mirror?.write(out);
         if (sess.buf.length > SCROLLBACK_MAX) sess.buf = sess.buf.slice(-SCROLLBACK_KEEP);
         send(sess, out);
         throttle(sess);
@@ -404,7 +406,34 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     for (const l of sess.listeners) if (l !== except && l.resize) l.resize({ cols: sess.cols, rows: sess.rows });
   }
 
-  return { attach, kill, setState, follow, converse, ask, has: id => sessions.has(id) };
+  // For phone access (mobile.js), which only looks and types: it neither starts a session nor
+  // attaches to it, so the size and the flow control stay the windows'.
+  function peek(id) {
+    const s = sessions.get(id);
+    return s ? { state: s.state || '', asking: !!s.ask } : null;
+  }
+
+  // The session's screen as a headless terminal, made on the first look and kept up to date from then
+  // on. null: no such session.
+  function mirror(id) {
+    const s = sessions.get(id);
+    if (!s || !createMirror) return null;
+    if (!s.mirror) {
+      s.mirror = createMirror(s.cols, s.rows);
+      s.mirror.write(s.buf);
+      repaint(s); // a full-screen program draws everything again, see above
+    }
+    return s.mirror;
+  }
+
+  function write(id, data) {
+    const s = sessions.get(id);
+    if (!s) return false;
+    s.term.write(data);
+    return true;
+  }
+
+  return { attach, kill, setState, follow, converse, ask, peek, mirror, write, has: id => sessions.has(id) };
 }
 
 module.exports = { createPtySessions, resolveShell, listShells, findGitBash, loginShell, winPowerShell };

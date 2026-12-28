@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@simplewebauthn/server": "^14.2.1",
+    "@xterm/headless": "^6.0.0",
     "electron-updater": "^6.8.11",
     "node-pty": "^1.1.0",
     "ws": "^8.23.4"
@@ -101,6 +102,7 @@
       "*.js",
       "!test/**",
       "reveal.ps1",
+      "mobile/**",
       "web/build/**",
       "package.json",
       "LICENSE",

@@ -15,6 +15,8 @@ const instance = require('./instance');
 const { createMcp, mcpConfig } = require('./mcp');
 const { createSubagents } = require('./subagents');
 const zlib = require('zlib');
+const { createMirror } = require('./screen-text');
+const { createMobile } = require('./mobile');
 const { hostAllowed, originAllowed, parseHosts } = require('./hosts');
 const { createAuth } = require('./auth');
 const { createGate } = require('./server-auth');
@@ -47,7 +49,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 // Set: a server reachable over the network at this address, with passkey login for everything.
 const PUBLIC_URL = process.env.HEARTH_PUBLIC_URL || '';
 const auth = PUBLIC_URL ? createAuth({ store: getStore(), url: PUBLIC_URL }) : null;
-const gate = auth && createGate({ auth, hookToken: req => hasHookToken(req), onRevoked: () => closeRevoked() });
+const gate = auth && createGate({ auth, hookToken: req => hasHookToken(req), onRevoked: () => closeRevoked(), onRemoved: () => mobile.forget() });
 if (auth) EXTRA_HOSTS.push(auth.host);
 // Open folders or programs on the desktop of the machine, or open the server to the machine's network.
 const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'resolvepaths', 'browseraccess', 'appupdateact']);
@@ -166,6 +168,13 @@ const api = {
     catch (e) { return { error: e.code === 'EADDRINUSE' ? `Port ${p.port} is already in use` : e.message, ...browserState() }; }
   },
   savetabs(p) { return getStore().saveTabs(p); },
+  mobile() { return mobile.status(); },
+  // on/off (with the port), pair (show a code for a new phone), forget (unpair all).
+  async mobileact(p) {
+    if (p.action === 'pair') return mobile.startPairing();
+    if (p.action === 'forget') return mobile.forget();
+    return mobile.set(p.action === 'on', p.port);
+  },
   aitime(q) { const s = getStore(), days = Number(q.days) || 30; return { today: s.addTime(), hist: s.timeHistory(days), sections: s.sectionTime(days) }; },
   addtime(p) { return p.reset ? getStore().resetDay() : getStore().addTime({ ticks: p.ticks }); },
   // Every entry of one folder (folders first), for the file view of a section.
@@ -772,6 +781,8 @@ const handler = async (req, res) => {
   // Only loopback names (and HEARTH_HOSTS), and no requests sent by other sites' pages.
   if (!hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS)) return send(res, 403, { error: 'Hearth: host not allowed (HEARTH_HOSTS)' });
   const url = new URL(req.url, 'http://localhost');
+  // The phone's paths have their own login, the pairing (mobile.js).
+  if (gate && (url.pathname === '/m' || url.pathname.startsWith('/m/'))) return mobile.handle(req, res).catch(() => res.destroy());
   if (gate && gate.handle(req, res, url)) return;
   if (url.pathname === '/api/agentstate') return agentState(req, res, url);
   if (url.pathname === '/api/mcp') return hasHookToken(req) ? mcp(req, res) : send(res, 403, { error: 'forbidden' });
@@ -797,7 +808,7 @@ const handler = async (req, res) => {
     const fn = api[name];
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
@@ -845,6 +856,16 @@ const ptySessions = createPtySessions({
   startMode: () => getStore().getSettings().settings.shellStart || '',
   hookEnv: id => (hookUrl ? { HEARTH_TAB: id, HEARTH_HOOK_URL: hookUrl, HEARTH_HOOK_TOKEN: HOOK_TOKEN, HEARTH_MCP_URL: mcpUrl } : {}),
   mcpConfig: () => mcpFile,
+  createMirror,
+});
+// Phone access (mobile.js): the tabs as this server saved them.
+const mobile = createMobile({
+  file: path.join(dataDir(), 'mobile.json'),
+  sessions: ptySessions,
+  remote: auth ? auth.origin : '',
+  tabs() {
+    try { return JSON.parse(getStore().getSettings().settings['consoleTabs@' + SERVER_ID] || '[]'); } catch { return []; }
+  },
 });
 const mcp = createMcp({ ask: ptySessions.ask, version: VERSION });
 function writeMcpConfig() {
@@ -980,6 +1001,7 @@ async function start(port = PORT, host = HOST, { token = null, id = process.env.
     writeMcpConfig();
     syncAgentHooks();
     try { adoptOldTabs(id); } catch {}
+    await mobile.restore();
     return p;
   } catch (e) { instance.releaseLock(dataDir(), id, process.pid); throw e; }
 }

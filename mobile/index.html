@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Hearth</title>
+<style>
+  :root { color-scheme: dark; --bg: #14161a; --card: #1d2026; --line: #2c3038; --text: #e6e6e6; --dim: #8b919c; --accent: #e8833a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 16px system-ui, sans-serif; }
+  section { display: flex; flex-direction: column; height: 100%; }
+  [hidden] { display: none !important; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); min-height: 52px; }
+  header h1 { flex: 1; margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button, input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  button:disabled { opacity: .45; }
+  .note { color: var(--dim); font-size: 14px; }
+  .err { color: #ff7b72; font-size: 14px; padding: 0 14px; }
+  .scroll { flex: 1; overflow-y: auto; }
+  h2 { margin: 16px 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+  .tab { display: flex; align-items: center; gap: 12px; width: calc(100% - 20px); margin: 0 10px 8px; padding: 14px; text-align: left; }
+  .tab span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab.off { opacity: .5; }
+  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .dot.working { background: #4ea1ff; }
+  .dot.waiting { background: var(--accent); }
+  .dot.done { background: #4cc26a; }
+  pre { margin: 0; padding: 10px 12px; font: 13px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .keys { display: flex; gap: 6px; padding: 6px 10px 0; }
+  .keys button { flex: 1; padding: 6px 0; font-size: 14px; }
+  form.send { display: flex; gap: 8px; padding: 8px 10px 10px; align-items: flex-end; }
+  textarea { flex: 1; resize: none; max-height: 40vh; }
+  #pair form { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+  #code { font-size: 28px; text-align: center; letter-spacing: .3em; }
+</style>
+</head>
+<body>
+
+<section id="pair" hidden>
+  <header><h1>Hearth koppeln</h1></header>
+  <form>
+    <span class="note">In Hearth (PC oder Browser): Einstellungen → Handy-Zugriff → „Code anzeigen“. Den Code hier eingeben.</span>
+    <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000">
+    <button class="primary">Koppeln</button>
+    <span class="err" id="pairErr"></span>
+  </form>
+</section>
+
+<section id="list" hidden>
+  <header><h1>Tabs</h1><button id="setup" hidden>Adresse</button></header>
+  <span class="err" id="listErr"></span>
+  <div class="scroll" id="tabs"></div>
+</section>
+
+<section id="view" hidden>
+  <header><button id="back" aria-label="Zurück">‹</button><h1 id="title"></h1></header>
+  <span class="err" id="viewErr"></span>
+  <div class="scroll" id="screen"><pre id="out"></pre></div>
+  <div class="keys">
+    <button data-key="esc">Esc</button>
+    <button data-key="up">↑</button>
+    <button data-key="down">↓</button>
+    <button data-key="enter">⏎</button>
+    <button data-key="ctrlc">Ctrl+C</button>
+  </div>
+  <form class="send">
+    <textarea id="text" rows="2" placeholder="Neuer Auftrag …"></textarea>
+    <button class="primary" id="go">Senden</button>
+  </form>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.token || '';
+let names = {};                 // tab id -> title
+let rev = 0, shown = '', timer = 0;
+
+const current = () => location.hash.slice(1);
+
+async function call(path, body) {
+  const r = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: token ? { authorization: 'Bearer ' + token } : {},
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (r.status === 401) { token = ''; localStorage.removeItem('token'); route(); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'HTTP ' + r.status), { status: r.status });
+  return j;
+}
+
+const problem = e => e.status ? e.message : 'Keine Verbindung zu Hearth';
+
+function show(id) {
+  for (const s of ['pair', 'list', 'view']) $(s).hidden = s !== id;
+}
+
+function route() {
+  clearTimeout(timer);
+  const id = current();
+  if (!token) return show('pair');
+  if (id !== shown) { rev = 0; shown = id; $('out').textContent = ''; $('viewErr').textContent = ''; $('text').value = sessionStorage['draft:' + id] || ''; }
+  show(id ? 'view' : 'list');
+  $('title').textContent = names[id] || '';
+  poll();
+}
+
+async function poll() {
+  clearTimeout(timer);
+  const id = current();
+  if (!token || document.hidden) return;
+  try {
+    if (id) await readScreen(id); else await readTabs();
+    $(id ? 'viewErr' : 'listErr').textContent = '';
+  } catch (e) {
+    $(id ? 'viewErr' : 'listErr').textContent = problem(e);
+  }
+  // Another poll may have been started meanwhile (tab changed): one timer only.
+  clearTimeout(timer);
+  timer = setTimeout(poll, id ? 1000 : 3000);
+}
+
+async function readTabs() {
+  const { tabs } = await call('tabs');
+  const groups = new Map();
+  for (const t of tabs) {
+    names[t.id] = t.title;
+    if (!groups.has(t.dir)) groups.set(t.dir, []);
+    groups.get(t.dir).push(t);
+  }
+  const nodes = [];
+  for (const list of groups.values()) {
+    const h = document.createElement('h2');
+    h.textContent = list[0].folder;
+    nodes.push(h);
+    for (const t of list) {
+      const b = document.createElement('button'), dot = document.createElement('span'), name = document.createElement('span'), info = document.createElement('span');
+      b.className = 'tab' + (t.running ? '' : ' off');
+      dot.className = 'dot ' + (t.asking ? 'waiting' : t.state);
+      name.textContent = t.title;
+      info.className = 'note';
+      info.textContent = !t.running ? 'nicht gestartet' : t.asking ? 'Frage am PC' : { working: 'arbeitet', waiting: 'wartet', done: 'fertig' }[t.state] || '';
+      b.append(dot, name, info);
+      b.onclick = () => { location.hash = t.id; };
+      nodes.push(b);
+    }
+  }
+  if (!nodes.length) { const p = document.createElement('h2'); p.textContent = 'Keine offenen Tabs'; nodes.push(p); }
+  if (!current()) $('tabs').replaceChildren(...nodes);
+}
+
+async function readScreen(id) {
+  if (!names[id]) await readTabs().catch(() => {});
+  const j = await call('screen?id=' + encodeURIComponent(id) + '&rev=' + rev);
+  if (current() !== id) return;
+  $('title').textContent = names[id] || '';
+  $('go').disabled = !j.running;
+  if (!j.running) { rev = 0; $('out').textContent = 'Dieser Tab läuft nicht. Öffne Hearth am PC, dann startet er.'; return; }
+  if (j.text === undefined) return;
+  const box = $('screen');
+  // Follow new output, unless the reader has scrolled up.
+  const atEnd = !rev || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  rev = j.rev;
+  $('out').textContent = j.text;
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+
+$('pair').querySelector('form').onsubmit = async e => {
+  e.preventDefault();
+  $('pairErr').textContent = '';
+  try {
+    token = (await call('pair', { code: $('code').value.trim() })).token;
+    localStorage.token = token;
+    $('code').value = '';
+    route();
+  } catch (err) {
+    $('pairErr').textContent = err.status === 403 ? 'Code falsch oder abgelaufen. Am PC einen neuen anzeigen.' : problem(err);
+  }
+};
+
+$('text').oninput = () => { sessionStorage['draft:' + current()] = $('text').value; };
+
+$('view').querySelector('form').onsubmit = async e => {
+  e.preventDefault();
+  const id = current(), text = $('text').value;
+  if (!text.trim()) return;
+  $('go').disabled = true;
+  try {
+    await call('send', { id, text });
+    sessionStorage.removeItem('draft:' + id);
+    if (current() === id) { $('text').value = ''; $('screen').scrollTop = $('screen').scrollHeight; }
+  } catch (err) {
+    $('viewErr').textContent = problem(err);
+  }
+  $('go').disabled = false;
+  poll();
+};
+
+for (const b of document.querySelectorAll('[data-key]'))
+  b.onclick = () => call('key', { id: current(), key: b.dataset.key }).then(poll, err => { $('viewErr').textContent = problem(err); });
+
+// In the app: a way back to the address screen.
+if (/HearthApp/.test(navigator.userAgent)) {
+  $('setup').hidden = false;
+  $('setup').onclick = () => { location.href = 'hearth:setup'; };
+}
+$('back').onclick = () => history.length > 1 ? history.back() : (location.hash = '');
+addEventListener('hashchange', route);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) route(); });
+route();
+</script>
+</body>
+</html>

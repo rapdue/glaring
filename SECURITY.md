@@ -9,7 +9,10 @@ network.
 **As a remote server** (`HEARTH_PUBLIC_URL`, see the README) it is made to be reachable over
 HTTPS:
 
-- Every request and every terminal connection needs a login, whatever address it comes from.
+- Every request and every terminal connection needs a login, whatever address it comes from. The one
+  exception is *Phone access* (off by default), under `/m/`: a phone paired with a code shown to a
+  logged-in user (6 digits, 5 minutes, 5 tries) can read the tabs and type into them with its token.
+  Removing a passkey or a login also unpairs all phones.
 - The login is a passkey with user verification; there are no passwords. Logins end after 30
   days without use, and when removed in the settings. Only hashes of tokens are stored.
 - A first passkey can only be registered through a link made on the server (`hearth setup-link`,

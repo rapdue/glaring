@@ -126,6 +126,32 @@ test('a removed device loses its access at once', async () => {
   assert.equal((await get('/auth/devices')).status, 401);
 });
 
+test('phone access: off by default, paired only by a logged-in user, unpaired when a login is removed', async () => {
+  const a = await enrol();
+  const act = async action => (await post('/api/mobileact', { action }, { cookie: a.cookie })).json();
+  assert.equal((await post('/api/mobileact', { action: 'on' })).status, 401);
+  assert.equal((await get('/m/')).status, 404);
+  assert.equal((await get('/m/tabs')).status, 404);
+
+  await act('on');
+  assert.equal((await get('/m/')).status, 200);
+  assert.equal((await get('/m/tabs')).status, 401);
+  // The paths under /m/ lead nowhere else.
+  for (const url of ['/m/api/settings', '/m/ws/pty', '/m/auth/devices']) assert.equal((await get(url)).status, 401, url);
+  assert.equal((await get('/m/../api/settings')).status, 401);
+  const { code } = await act('pair');
+  const { token } = await (await post('/m/pair', { code })).json();
+  const phone = { authorization: 'Bearer ' + token };
+  assert.equal((await get('/m/tabs', phone)).status, 200);
+  // The phone's token is no login.
+  assert.equal((await get('/api/settings', phone)).status, 401);
+
+  const b = await enrol();
+  assert.equal((await post('/auth/devices/remove', { passkey: b.key.id }, { cookie: a.cookie })).status, 200);
+  assert.equal((await get('/m/tabs', phone)).status, 401);
+  await act('off');
+});
+
 test('other origins are refused, also sibling subdomains and other ports', async () => {
   const { cookie } = await enrol();
   for (const bad of ['https://evil.example.ch', `http://localhost:${port + 1}`]) {

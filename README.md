@@ -159,6 +159,25 @@ podman exec hearth-server node server.js setup-link
 
 After a reboot of the server the CLIs start again once a window connects.
 
+## Phone (Android)
+
+Read your tabs and send new prompts from the phone, in the same network as the computer.
+
+1. In Hearth: **Settings → Phone access**, switch it on. It shows the address (port 4456). Windows asks
+   once whether to allow the connection: allow it for private networks.
+2. Build the app with `pwsh android/build.ps1` (needs a JDK and the Android SDK), copy
+   `android/build/hearth.apk` to the phone and install it.
+3. In the app enter the address, then the code from **Show code**.
+
+The phone sees the open tabs, reads them as text and types into them (with Esc, arrows, Enter and
+Ctrl+C for the CLIs' prompts); it cannot open or close tabs. Only paired devices get in (**Unpair all**
+removes them). The connection is plain http: switch it on only in a network you trust, and never
+forward the port to the internet.
+
+On a [remote server](#remote-server) switch it on in the settings there and enter the server's address
+(`hearth.example.ch`) in the app. No port is opened: the app uses `https://…/m/`, where the pairing
+takes the place of the passkey. A phone not used for 30 days has to be paired again.
+
 ## Security
 
 Hearth runs commands on the machine it runs on. Without `HEARTH_PUBLIC_URL` it has **no login**:

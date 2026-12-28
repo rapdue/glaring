@@ -1,0 +1,229 @@
+package local.hearth.mobile;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.Locale;
+
+/** A window on the phone page of a Hearth server (mobile.js). Only the address is native. */
+public class MainActivity extends Activity {
+    private static final int BACKGROUND = Color.rgb(0x14, 0x16, 0x1a);
+    private FrameLayout root;
+    private WebView web;
+    private String origin = "";
+    /** An address nobody answers at would otherwise stay blank for minutes. */
+    private static final int TIMEOUT_MS = 15000;
+    private static final String HINT = "\nLäuft Hearth und ist dort der Handy-Zugriff an? Am PC zu Hause: bist du im selben WLAN?";
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Runnable giveUp;
+    private View waiting;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BACKGROUND);
+        // Android 15 draws behind the system bars and the keyboard: keep clear of them.
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        setContentView(root);
+        String saved = prefs().getString("address", "");
+        if (saved.isEmpty()) showSetup(""); else open(saved);
+    }
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences("hearth", MODE_PRIVATE);
+    }
+
+    /**
+     * "192.168.1.5" -> "http://192.168.1.5:4456" (the computer at home),
+     * "hearth.example.ch" -> "https://hearth.example.ch" (a remote server). A path is dropped.
+     */
+    static String toOrigin(String typed) {
+        String a = typed.trim();
+        String scheme = "";
+        int at = a.indexOf("://");
+        if (at >= 0) {
+            scheme = a.substring(0, at).toLowerCase(Locale.ROOT);
+            a = a.substring(at + 3);
+        }
+        a = a.split("/", 2)[0].toLowerCase(Locale.ROOT);
+        if (a.isEmpty()) return "";
+        if (!scheme.isEmpty()) return scheme + "://" + a;
+        String host = a.split(":", 2)[0];
+        boolean local = host.matches("[0-9.]+") || host.endsWith(".local") || !host.contains(".");
+        if (!local) return "https://" + a;
+        return "http://" + (a.contains(":") ? a : a + ":4456");
+    }
+
+    private void showSetup(String problem) {
+        closeWeb();
+        LinearLayout box = column();
+
+        TextView text = new TextView(this);
+        text.setText("Adresse von Hearth (Einstellungen → Handy-Zugriff), z. B. 192.168.1.5:4456 oder hearth.example.ch");
+        text.setTextColor(Color.LTGRAY);
+        text.setTextSize(16);
+        box.addView(text);
+
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setImeOptions(EditorInfo.IME_ACTION_GO);
+        input.setTextColor(Color.WHITE);
+        input.setText(prefs().getString("address", "").replace("http://", ""));
+        box.addView(input);
+
+        Button go = new Button(this);
+        go.setText("Verbinden");
+        go.setOnClickListener(v -> {
+            String a = toOrigin(input.getText().toString());
+            if (!a.isEmpty()) open(a);
+        });
+        input.setOnEditorActionListener((v, action, event) -> go.performClick());
+        box.addView(go);
+
+        if (!problem.isEmpty()) {
+            TextView error = new TextView(this);
+            error.setText(problem);
+            error.setTextColor(Color.rgb(0xff, 0x7b, 0x72));
+            box.addView(error);
+        }
+        root.removeAllViews();
+        root.addView(box);
+    }
+
+    private LinearLayout column() {
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(pad, pad, pad, pad);
+        box.setBackgroundColor(BACKGROUND);
+        return box;
+    }
+
+    /** Lies over the page until it has loaded. */
+    private View connecting(String address) {
+        LinearLayout box = column();
+        TextView text = new TextView(this);
+        text.setText("Verbinde mit " + address.replace("http://", "") + " …");
+        text.setTextColor(Color.LTGRAY);
+        text.setTextSize(16);
+        box.addView(text);
+        Button change = new Button(this);
+        change.setText("Adresse ändern");
+        change.setOnClickListener(v -> showSetup(""));
+        box.addView(change);
+        return box;
+    }
+
+    /** The page is there, or given up: nothing is waited for any more. */
+    private void stopWaiting() {
+        handler.removeCallbacks(giveUp);
+        if (waiting != null) root.removeView(waiting);
+        waiting = null;
+    }
+
+    private void open(String address) {
+        closeWeb();
+        origin = address;
+        prefs().edit().putString("address", address).apply();
+        web = new WebView(this);
+        web.setBackgroundColor(BACKGROUND);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true); // the token of the pairing
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setUserAgentString(s.getUserAgentString() + " HearthApp");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String url = request.getUrl().toString();
+                if (url.equals("hearth:setup")) showSetup("");
+                // Nothing but the Hearth server is shown here.
+                return !url.startsWith(origin + "/");
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // Also reported for a page that failed: that one is closed by then.
+                if (view == web) stopWaiting();
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (view == web && request.isForMainFrame()) {
+                    showSetup("Der Server antwortet mit " + response.getStatusCode() + "." + HINT);
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    showSetup("Keine Verbindung: " + error.getDescription() + HINT);
+                }
+            }
+        });
+        root.removeAllViews();
+        root.addView(web);
+        waiting = connecting(address);
+        root.addView(waiting);
+        giveUp = () -> showSetup("Keine Antwort von " + address.replace("http://", "") + "." + HINT);
+        handler.postDelayed(giveUp, TIMEOUT_MS);
+        web.loadUrl(address + "/m/");
+    }
+
+    private void closeWeb() {
+        stopWaiting();
+        if (web == null) return;
+        root.removeView(web);
+        web.destroy();
+        web = null;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (web != null) web.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+    }
+}
