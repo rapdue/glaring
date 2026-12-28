@@ -85,6 +85,9 @@ function createAuth({ store, url, now = Date.now }) {
         userName: 'hearth',
         userDisplayName: `Hearth (${host})`,
         attestationType: 'none',
+        // ES256 and RS256 only: the library's default puts ML-DSA first where Node has it, and some
+        // password managers (Proton Pass) create such a passkey but cannot log in with it.
+        supportedAlgorithmIDs: [-7, -257],
         excludeCredentials: db.passkeys().map(p => ({ id: p.id })),
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
       });

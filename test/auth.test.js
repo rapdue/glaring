@@ -43,6 +43,8 @@ test('a setup link registers a passkey once and logs in', async () => {
   const { ceremony, options } = await auth.registrationOptions({ setup: link.token });
   assert.equal(options.rp.id, 'hearth.example.ch');
   assert.equal(options.authenticatorSelection.userVerification, 'required');
+  // No ML-DSA: Proton Pass creates such a passkey but cannot log in with it.
+  assert.deepEqual(options.pubKeyCredParams.map(p => p.alg), [-7, -257]);
   const { token } = await auth.register({ ceremony, response: key.create(options, ORIGIN), name: 'Notebook' });
 
   assert.ok(auth.session(token));
