@@ -14,6 +14,18 @@ import { KeyboardModes } from './keys.js';
 
 export type TabStatus = 'conn' | 'on' | 'off' | 'err';
 
+/** What a CLI that reports its status itself (OSC 7501) adds to a state. */
+type Reported = { msg: string; kind: string };
+/** What such a CLI needs the user for. msg is its own text: never markup. */
+export type Attention = Reported & { state: 'waiting' | 'error' };
+
+const noticeOf = (state: string, r?: Reported) => {
+	if (!r) return state === 'waiting' ? t.notify_waiting() : t.notify_done();
+	if (state === 'done') return r.msg || t.notify_done();
+	const what = state === 'error' ? t.notify_error() : r.kind === 'permission' ? t.notify_permission() : r.kind === 'question' ? t.notify_question() : r.kind === 'auth' ? t.notify_auth() : t.notify_waiting();
+	return r.msg ? `${what}: ${r.msg}` : what;
+};
+
 /** What the tab needs from the console around it. */
 export interface TabHost {
 	isActive(tab: Tab): boolean;
@@ -107,6 +119,8 @@ export class Tab {
 	resume: string;
 	blank = false;
 	readonly yolo: boolean;
+	/** What the CLI reports to be waiting for, or its error. */
+	attention = $state.raw<Attention | null>(null);
 	/** Open questions of the AI CLI, and what the user has typed so far. */
 	ask = $state.raw<Ask | null>(null);
 	drafts = $state<string[]>([]);
@@ -130,6 +144,10 @@ export class Tab {
 	#live = false;
 	/** The AI CLI reports its state through hooks: its output is not judged then. */
 	#hooked = false;
+	/** It reports it in its output (OSC 7501): no watching for silence then. */
+	#reported = false;
+	/** The last such report told, so that the same is not told twice. */
+	#said = '';
 	#kindAt = 0;
 	#tries = 0;
 	#cmdBuf = '';
@@ -235,13 +253,15 @@ export class Tab {
 		this.#host.saveMeta();
 	}
 
-	// Output, the bell and the notification codes only count while no hooks report.
+	// Output, the bell and the notification codes only count while the CLI reports no state.
 	#signal(msg: string) {
 		if (this.#live && !this.#hooked) this.#host.notify(this, msg);
 	}
 
 	#unhook() {
 		this.#hooked = false;
+		this.#reported = false;
+		if (this.attention?.state === 'waiting') this.attention = null;
 		clearTimeout(this.#timers.quiet);
 	}
 
@@ -251,17 +271,22 @@ export class Tab {
 		this.#timers.quiet = setTimeout(() => (this.working = false), 15000);
 	}
 
-	#onState(state: string, replay: boolean) {
+	#onState(state: string, replay: boolean, reported?: Reported) {
 		clearTimeout(this.#timers.idle);
 		clearTimeout(this.#timers.wt);
 		clearTimeout(this.#timers.quiet);
 		this.#hooked = state !== 'end';
+		this.#reported = !!reported;
 		this.#waiting = state === 'waiting';
 		if (state !== 'end') this.#atShell = false;
 		this.working = state === 'working';
-		if (this.working) this.#watchQuiet();
-		else if (!replay && state === 'waiting') this.#host.notify(this, t.notify_waiting());
-		else if (!replay && state === 'done') this.#host.notify(this, t.notify_done());
+		this.attention = reported && (state === 'waiting' || state === 'error') ? { ...reported, state } : null;
+		const said = reported ? [state, reported.kind, reported.msg].join('\n') : '';
+		const again = !!said && said === this.#said;
+		this.#said = said;
+		if (this.working) {
+			if (!reported) this.#watchQuiet();
+		} else if (!replay && !again && (state === 'waiting' || state === 'done' || state === 'error')) this.#host.notify(this, noticeOf(state, reported));
 	}
 
 	#wire() {
@@ -384,6 +409,7 @@ export class Tab {
 		if (active) this.fitNow();
 		const size = active ? { cols: this.term.cols, rows: this.term.rows } : this.#host.activeSize() || { cols: 100, rows: 30 };
 		this.status = 'conn';
+		this.attention = null;
 		this.#live = false;
 		this.#replaying = false;
 		this.#unhook();
@@ -431,7 +457,7 @@ export class Tab {
 		this.connect();
 	}
 
-	#onMessage(m: { type: string; cols?: number; rows?: number; fresh?: boolean; data?: string; code?: number; state?: string; replay?: boolean; cli?: string; dir?: string; create?: boolean; ask?: Ask | null; status?: string; conversation?: string }) {
+	#onMessage(m: { type: string; cols?: number; rows?: number; fresh?: boolean; data?: string; code?: number; state?: string; replay?: boolean; cli?: string; dir?: string; create?: boolean; ask?: Ask | null; status?: string | Reported; conversation?: string }) {
 		const fits = (m.cols || 0) > 20 && (m.rows || 0) > 5;
 		if (m.type === 'resize') {
 			if (fits)
@@ -475,7 +501,7 @@ export class Tab {
 			if (isAgent(m.cli)) this.#setKind(m.cli);
 			// Its hooks run, so they are trusted: the hint about that is not needed (any more).
 			if (m.cli === 'codex' && settings.get('codexHooksOk') !== '1') settings.set('codexHooksOk', '1');
-			this.#onState(m.state || '', !!m.replay);
+			this.#onState(m.state || '', !!m.replay, typeof m.status === 'object' ? m.status : undefined);
 		} else if (m.type === 'questions') {
 			const ask = m.ask || null;
 			if (ask) {
@@ -524,7 +550,7 @@ export class Tab {
 			}
 			const plain = data.replace(ANSI, '').trim();
 			if (this.#hooked) {
-				if (this.working && plain.length > 2) this.#watchQuiet();
+				if (this.working && !this.#reported && plain.length > 2) this.#watchQuiet();
 				return;
 			}
 			if (this.#live && plain.length > 2) {

@@ -883,7 +883,8 @@ wss.on('connection', (ws, req) => {
     data: (data, replay) => send(replay ? { type: 'data', data, replay: true } : { type: 'data', data }),
     exit: code => send({ type: 'exit', code }),
     pending: () => (ws.readyState === 1 ? ws.bufferedAmount : 0),
-    state: (state, replay, cli) => send({ type: 'state', state, replay, cli }),
+    // status: the program reported it itself (OSC 7501), with what it waits for.
+    state: (state, replay, cli, status) => send({ type: 'state', state, replay, cli, status }),
     folder: ({ dir, create }) => send({ type: 'folder', dir, create }),
     questions: (ask, replay, status) => send({ type: 'questions', ask, replay, status }),
     conversation: (conversation, cli) => send({ type: 'conversation', conversation, cli }),

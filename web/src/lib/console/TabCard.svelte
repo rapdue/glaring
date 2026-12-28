@@ -27,7 +27,7 @@
 					: 'hover:bg-hover'
 	);
 	const dot = $derived(
-		tab.working ? 'bg-warn animate-pulse' : tab.unread ? 'bg-link shadow-[0_0_0_2px_rgba(68,147,248,0.28)]' : tab.status === 'on' ? 'bg-ok' : tab.status === 'err' ? 'bg-err' : 'bg-dim-2'
+		tab.working ? 'bg-warn animate-pulse' : tab.attention ? (tab.attention.state === 'error' ? 'bg-err' : 'bg-warn') : tab.unread ? 'bg-link shadow-[0_0_0_2px_rgba(68,147,248,0.28)]' : tab.status === 'on' ? 'bg-ok' : tab.status === 'err' ? 'bg-err' : 'bg-dim-2'
 	);
 	const btn = 'flex size-5 flex-none items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
 </script>
@@ -52,6 +52,9 @@
 		{:else}
 			<div class="truncate text-[12.5px] font-medium {tab.working ? 'text-warn-text' : unr ? 'text-link' : 'text-foreground'}" data-title>{tab.title}{#if tab.yolo}<span class="ml-1.5 rounded bg-warn/15 px-1 py-px font-mono text-[10px] font-normal text-warn" data-yolo-badge>yolo</span>{/if}</div>
 		{/if}
+		{#if tab.attention?.msg}
+			<div class="truncate text-[11px] {tab.attention.state === 'error' ? 'text-err' : 'text-dim'}" title={tab.attention.msg} data-attention>{tab.attention.msg}</div>
+		{/if}
 	</div>
 	{#if tab.ask}
 		<button class="flex-none rounded-full bg-link-bg px-1.5 py-px text-[10px] font-semibold text-link ring-1 ring-link-border mr-11" onclick={(e) => (e.stopPropagation(), con.openAsk(tab.id))} data-asks>{t.questions_count({ count: String(tab.ask.questions.length) })}</button>
@@ -59,6 +62,8 @@
 		<span class="spin"></span><span class="flex-none rounded-full bg-amber-500/15 px-1.5 py-px text-[10px] font-semibold text-warn-text tabular-nums" data-running
 			>{tab.runSec ? t.running_for({ time: fmtDur(tab.runSec) }) : t.running()}</span
 		>
+	{:else if tab.attention}
+		<span class="flex-none rounded-full px-1.5 py-px text-[10px] font-semibold {tab.attention.state === 'error' ? 'bg-err/15 text-err' : 'bg-amber-500/15 text-warn-text'}" data-needs={tab.attention.state}>{tab.attention.state === 'error' ? t.tab_error() : t.tab_waiting()}</span>
 	{:else if unr}
 		<span class="flex-none rounded-full bg-link-bg px-1.5 py-px text-[10px] font-semibold text-link" data-done>{t.done()}</span>
 	{/if}

@@ -2,6 +2,7 @@ const fs = require('fs');
 const os = require('os');
 const { folderOf, startFolder } = require('./agent-folder');
 const { withCwdReport, reportedCwd } = require('./shell-cwd');
+const { createStatusReader, createRecords, withoutQueries, unattendedReplies, SUPPORTED, DA1_REPLY } = require('./program-status');
 
 const SCROLLBACK_MAX = 120000;
 const SCROLLBACK_KEEP = 100000;
@@ -102,6 +103,34 @@ async function listShells({ platform = process.platform, exists = fs.existsSync,
   return defs.filter((_, i) => ok[i]).map(d => ({ id: d.id, name: typeof d.name === 'function' ? d.name({ env, exists }) : d.name, icon: d.icon }));
 }
 
+// Program status (OSC 7501) as the tab states, and its app names as Hearth's CLIs.
+const PROGRAM_STATES = { idle: 'idle', working: 'working', done: 'done', blocked: 'waiting', error: 'error' };
+const PROGRAM_APPS = { 'claude-code': 'claude', codex: 'codex', copilot: 'copilot', opencode: 'opencode', agy: 'agy' };
+
+// The bundled ConPTY keeps its output open while any process is still on the console (e.g. one
+// started with "start /b"), so the tab would not see its shell end. Ends it as the system's does:
+// after a second without output. Also stops the reader thread, which node-pty leaves running.
+function endWithShell(term) {
+  const agent = term._agent;
+  if (!agent?._useConptyDll) return;
+  const exited = agent._$onProcessExit;
+  agent._$onProcessExit = code => {
+    exited.call(agent, code);
+    let timer;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        agent._outSocket.off('data', wait);
+        agent._inSocket.destroy();
+        agent._outSocket.destroy();
+        agent._conoutSocketWorker.dispose();
+      }, 1000);
+    };
+    agent._outSocket.on('data', wait);
+    wait();
+  };
+}
+
 function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir, platform = process.platform, env = process.env, hookEnv = () => ({}), startMode = () => '', mcpConfig = () => '' }) {
   const sessions = new Map();
   // Ids of question sets; a restart of the server must not reuse one a window still shows.
@@ -177,7 +206,20 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
       const ptyEnv = { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', ...(id ? hookEnv(id) : {}) };
       delete ptyEnv.NO_COLOR;
       const launch = withCwdReport(file, args, ptyEnv, platform);
-      const start = f => spawn(f, launch.args, { name: 'xterm-256color', cols, rows, cwd: dir, env: ptyEnv });
+      const options = { name: 'xterm-256color', cols, rows, cwd: dir, env: ptyEnv };
+      // Windows: the ConPTY that comes with node-pty passes a program's requests on to the terminal
+      // and the answers back (program status, OSC 7501); the system's does not. If it cannot start,
+      // the system's runs the tab.
+      const start = f => {
+        if (platform === 'win32') {
+          try {
+            const term = spawn(f, launch.args, { ...options, useConptyDll: true });
+            endWithShell(term);
+            return term;
+          } catch {}
+        }
+        return spawn(f, launch.args, options);
+      };
       let term;
       try {
         try { term = start(file); } catch (e) {
@@ -194,16 +236,25 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
         listener.exit(-1);
         return { write() {}, resize() {}, answer() {}, detach() {} };
       }
-      sess = { term, buf: '', listeners: new Set([listener]), cols, rows, dir };
+      sess = { term, buf: '', listeners: new Set([listener]), cols, rows, dir, records: createRecords() };
+      const reader = createStatusReader();
       if (id) sessions.set(id, sess);
       listener.init({ cols, rows, fresh: true });
       const report = {};
       term.onData(data => {
         const at = reportedCwd(report, data, platform);
         if (at) follow(id, { cwd: at });
-        sess.buf += data;
+        const { out, events } = reader.feed(data);
+        // In order: the support answer has to reach the program before the one to DA1.
+        for (const e of events) program(sess, e);
+        if (!out) return;
+        if (platform === 'win32' && !sess.listeners.size) {
+          const replies = unattendedReplies(out);
+          if (replies) term.write(replies);
+        }
+        sess.buf += out;
         if (sess.buf.length > SCROLLBACK_MAX) sess.buf = sess.buf.slice(-SCROLLBACK_KEEP);
-        for (const l of sess.listeners) l.data(data);
+        send(sess, out);
         throttle(sess);
       });
       term.onExit(({ exitCode }) => {
@@ -214,9 +265,9 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
       });
     } else {
       listener.init({ cols: sess.cols, rows: sess.rows, fresh: false });
-      if (sess.buf) listener.data(sess.buf, true);
+      if (sess.buf) listener.data(withoutQueries(sess.buf), true);
       sess.listeners.add(listener);
-      if (sess.state && listener.state) listener.state(sess.state, true, sess.cli);
+      if (sess.state && listener.state) listener.state(sess.state, true, sess.cli, sess.status);
       if (sess.moved && listener.folder) listener.folder(sess.moved);
       if (sess.ask && listener.questions) listener.questions(sess.ask.shown, true);
       if (sess.conversation !== undefined && listener.conversation) listener.conversation(sess.conversation, sess.conversationCli);
@@ -228,6 +279,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
       }
     }
     const s = sess;
+    listener.watching = bg;
     return {
       write: data => s.term.write(data),
       resize: (c, r) => { if (resizeIfValid(s, c, r)) announceSize(s, listener); },
@@ -243,10 +295,59 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     };
   }
 
-  // State an AI CLI reported through its hooks. false: no such session.
+  // Output to the windows. Requests a terminal answers go to one of them only, one that shows the
+  // tab: otherwise the program would get an answer per window.
+  function send(s, data) {
+    const all = [...s.listeners], first = all.find(l => !l.watching) || all[0];
+    for (const l of all) l.data(l === first ? data : withoutQueries(data));
+  }
+
+  // What the pty's output says by itself (program-status.js).
+  function program(s, e) {
+    if (e.type === 'query') return s.term.write(SUPPORTED);
+    if (e.type === 'da1') return s.term.write(DA1_REPLY);
+    if (e.type === 'prompt') { s.records.dropRunning(); s.reporting = false; }
+    else { s.records.apply(e.report); s.reporting = !!s.records.current(); }
+    publish(s);
+  }
+
+  // Tells the windows the state the program reports, when it changed.
+  function publish(s) {
+    const r = s.records.current();
+    if (!r) {
+      if (!s.status) return;
+      s.status = undefined;
+      s.state = s.cli = '';
+      for (const l of s.listeners) if (l.state) l.state('end', false, '');
+      return;
+    }
+    const state = PROGRAM_STATES[r.state], cli = PROGRAM_APPS[r.app] || '';
+    const status = { msg: (r.msg || r.title).slice(0, 300), kind: r.kind };
+    if (s.status && state === s.state && status.msg === s.status.msg && status.kind === s.status.kind) return;
+    s.state = state;
+    s.cli = cli || s.cli || '';
+    s.status = status;
+    for (const l of s.listeners) if (l.state) l.state(state, false, s.cli, status);
+  }
+
+  // State an AI CLI reported through its hooks. false: not taken (no such session, or the CLI
+  // reports its state itself). While it does, only the end of its session counts, and not while it
+  // is busy (that is then another one, e.g. started as its tool).
   function setState(id, state, cli = '') {
     const s = id && sessions.get(id);
     if (!s || nested(s, cli)) return false;
+    if (s.reporting && (state !== 'end' || s.state === 'working' || s.state === 'waiting')) {
+      // A program that does not name itself is named by its hooks.
+      if (cli && !s.cli) {
+        s.cli = cli;
+        for (const l of s.listeners) if (l.state) l.state(s.state, false, cli, s.status);
+      }
+      return false;
+    }
+    // What it reported earlier is out of date now.
+    s.records.clear();
+    s.reporting = false;
+    s.status = undefined;
     s.cli = state === 'end' ? '' : cli;
     s.state = state === 'end' ? '' : state;
     for (const l of s.listeners) if (l.state) l.state(state, false, cli);
