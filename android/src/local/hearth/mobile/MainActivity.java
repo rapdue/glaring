@@ -168,8 +168,13 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
                 if (url.equals("hearth:setup")) showSetup("");
-                // Nothing but the Hearth server is shown here.
-                return !url.startsWith(origin + "/");
+                // A remote server without phone access sends on to its passkey login, which cannot
+                // work in here.
+                if (url.startsWith(origin + "/login")) {
+                    showSetup("Dieser Server hat noch keinen Handy-Zugriff. Er braucht Hearth 1.11.0 oder neuer (auf dem Server: hearth update).");
+                }
+                // Nothing but the phone page is shown here.
+                return !url.startsWith(origin + "/m/");
             }
 
             @Override
