@@ -196,6 +196,9 @@ export class Tab {
 		this.fit = new FitAddon();
 		this.term.loadAddon(this.fit);
 		this.term.loadAddon(new WebLinksAddon(linkHandler.activate));
+		// The colours are those of Hearth's theme: a program may ask for the text and background colour
+		// (OSC 10 and 11 with "?"), but not set them, as Copilot's "github" theme does.
+		for (const code of [10, 11]) this.term.parser.registerOscHandler(code, (data) => !data.includes('?'));
 		linkPaths(this.term, () => [this.#folder, this.moved, this.cwd]);
 		this.term.open(this.el);
 		skipHiddenSelectionDraws(this.term);
