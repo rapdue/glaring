@@ -58,8 +58,8 @@ test('unanswered questions stay with their tab over a restart', async ({ page, r
 	await page.locator('[data-ask-back]').click();
 
 	// The process ends, and with it the call that waited for the answers.
-	await page.locator('[data-restart]').click();
-	await page.locator('[data-restart]').click();
+	await page.locator('[data-active] [data-tab-restart]').click();
+	await page.locator('[data-active] [data-tab-restart]').click();
 	await expect(page.locator('[data-st]')).toHaveText('TTY active');
 	await page.reload();
 	await expect(page.locator('[data-asks]')).toHaveText('Questions: 2');

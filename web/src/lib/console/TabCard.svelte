@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import X from '@lucide/svelte/icons/x';
 	import { t } from '#lib/i18n.svelte.js';
 	import { fmtDur } from '#lib/format.js';
@@ -29,6 +30,19 @@
 	const dot = $derived(
 		tab.working ? 'bg-warn animate-pulse' : tab.attention ? (tab.attention.state === 'error' ? 'bg-err' : 'bg-warn') : tab.unread ? 'bg-link shadow-[0_0_0_2px_rgba(68,147,248,0.28)]' : tab.status === 'on' ? 'bg-ok' : tab.status === 'err' ? 'bg-err' : 'bg-dim-2'
 	);
+	// Restart ends what runs in the tab: with an AI CLI or work going on it takes a second click.
+	let armed = $state(false);
+	let armTimer: ReturnType<typeof setTimeout> | undefined;
+	function restart() {
+		clearTimeout(armTimer);
+		if (!armed && tab.status === 'on' && (tab.kind || tab.working)) {
+			armed = true;
+			armTimer = setTimeout(() => (armed = false), 4000);
+			return;
+		}
+		armed = false;
+		con.restartTab(tab);
+	}
 	const btn = 'flex size-5 flex-none items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
 </script>
 
@@ -69,6 +83,7 @@
 	{/if}
 	<span class="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded-md pl-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 {active && !tab.working ? 'bg-sel/95 shadow-[-8px_0_10px_var(--color-sel)]' : 'bg-hover/95 shadow-[-8px_0_10px_var(--color-hover)]'}">
 		<button class={btn} title={t.rename_session()} onclick={(e) => (e.stopPropagation(), (con.renaming = { kind: 'tab', id: tab.id }))}><Pencil class="size-3" /></button>
+		<button class="{btn} {armed ? '!bg-err/15 !text-err' : ''}" title={armed ? t.restart_confirm() : t.restart() + ': ' + t.restart_tip()} onclick={(e) => (e.stopPropagation(), restart())} data-tab-restart><RotateCw class="size-3" /></button>
 		<button class={btn} title={t.close()} onclick={(e) => (e.stopPropagation(), con.closeTab(tab.id))} data-close><X class="size-3.5" /></button>
 	</span>
 </div>

@@ -17,6 +17,8 @@ browser tab, and comes back after a restart.
   [Claude Code](https://github.com/anthropics/claude-code), Antigravity (`agy`),
   [GitHub Copilot CLI](https://github.com/github/copilot-cli), [OpenAI Codex](https://github.com/openai/codex)
   and [OpenCode](https://github.com/sst/opencode). Only installed ones are offered.
+- **Files and changes at hand.** Two buttons at the top right open the files or the git changes of the
+  tab's folder; a third one opens that folder in the file manager.
 - **Status at a glance.** Each tab shows whether it is working, waiting for you or done, with
   optional desktop notifications. Running time is counted per tool and, for the AI CLIs, per section; the
   analytics page also reads the local logs of the AI CLIs (turns, tokens, models).

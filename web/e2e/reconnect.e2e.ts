@@ -32,9 +32,9 @@ test('restart asks first while something runs', async ({ page, request }) => {
 	await page.waitForTimeout(3000);
 	await typeInTerminal(page, `node -e "setInterval(()=>console.log('still-running'),300)"`);
 	await expect(terminalText(page)).toContainText('still-running');
-	const restart = page.locator('[data-restart]');
+	const restart = page.locator('[data-active] [data-tab-restart]');
 	await restart.click();
-	await expect(restart).toHaveText('Really restart?');
+	await expect(restart).toHaveAttribute('title', 'Really restart?');
 	await expect(terminalText(page)).toContainText('still-running');
 	await restart.click();
 	await expect(terminalText(page)).not.toContainText('still-running');

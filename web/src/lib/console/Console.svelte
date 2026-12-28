@@ -14,7 +14,10 @@
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 	import Plus from '@lucide/svelte/icons/plus';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import FolderOpen from '@lucide/svelte/icons/folder-symlink';
+	import { revealPath } from './actions.js';
+	import FileIcon from '@lucide/svelte/icons/file';
+	import GitCompare from '@lucide/svelte/icons/git-compare';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import { t } from '#lib/i18n.svelte.js';
 	import { isPath } from '#lib/format.js';
@@ -102,21 +105,14 @@
 		return c.status === 'on' ? t.tty_active() : c.status === 'conn' ? t.connecting() : c.status === 'off' ? t.exited() : t.disconnected();
 	});
 
-	// Restart ends what runs in the tab: with an AI CLI or work going on it takes a second click.
-	let armed = $state('');
-	let armTimer: ReturnType<typeof setTimeout> | undefined;
-	function restart() {
-		const c = con.cur;
-		if (!c) return;
-		clearTimeout(armTimer);
-		if (c.lost) return c.reconnect();
-		if (armed !== c.id && c.status === 'on' && (c.kind || c.working)) {
-			armed = c.id;
-			armTimer = setTimeout(() => (armed = ''), 4000);
-			return;
-		}
-		armed = '';
-		con.restartTab();
+	// The files or git changes of the current tab's folder, in place of its terminal; again closes them.
+	function showFiles() {
+		if (view === 'files') con.filesDir = '';
+		else if (con.cur) con.showFiles(con.cur.dir);
+	}
+	function showChanges() {
+		if (view === 'git') con.hideGit();
+		else if (con.cur) con.showGit(con.cur.dir);
 	}
 
 	// Sidebar width: drag the splitter, double-click resets.
@@ -234,6 +230,8 @@
 	const tib = 'flex size-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
 	const tibOn = 'bg-link-bg !text-link ring-1 ring-link-border';
 	const sbtn = 'flex size-8 flex-none items-center justify-center rounded-lg border border-line-2/80 bg-field text-dim transition-colors hover:border-line-2 hover:bg-hover-2 hover:text-foreground';
+	const pbtn = 'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
+	const pbtnOn = 'bg-sel !text-foreground';
 	const hbtn = 'inline-flex h-7 items-center gap-1.5 rounded-md border border-line-2 bg-secondary px-2.5 text-[11.5px] font-medium text-foreground/90 transition-colors hover:bg-hover-2 hover:text-foreground';
 </script>
 
@@ -315,7 +313,7 @@
 	<div class="w-1 flex-none cursor-col-resize transition-colors hover:bg-blue/70 {dragging ? 'bg-blue' : ''}" title={t.drag_resize()} role="separator" aria-orientation="vertical" onmousedown={startResize} ondblclick={() => (sideW = '')} data-split></div>
 
 	<main class="flex min-w-0 flex-1 flex-col bg-background" data-main={view}>
-		<header class="flex flex-none items-center gap-2 border-b border-line bg-background px-3 py-1.5 {view === 'term' ? '' : 'hidden'}">
+		<header class="flex flex-none items-center gap-2 border-b border-line bg-background px-3 py-1.5 {view === 'term' || view === 'files' || view === 'git' ? '' : 'hidden'}">
 			{#if con.cur}
 				<div class="flex min-w-0 items-center gap-2">
 					<AgentIcon kind={con.cur.kind} size={18} />
@@ -327,15 +325,18 @@
 				{#if con.cur?.ask}
 					<button class="{hbtn} !border-link-border !bg-link-bg !text-link" onclick={() => con.cur && con.openAsk(con.cur.id)} data-ask-open><MessageQuestion class="size-3.5" />{t.questions_count({ count: String(con.cur.ask.questions.length) })}</button>
 				{/if}
-				<button class="{hbtn} {armed && armed === con.cur?.id ? '!border-err !text-err' : ''}" title={con.cur?.lost ? t.reconnect_tip() : t.restart_tip()} onclick={restart} data-restart
-					><RotateCw class="size-3.5 text-dim" />{con.cur?.lost ? t.reconnect() : armed && armed === con.cur?.id ? t.restart_confirm() : t.restart()}</button
-				>
-				<button class={hbtn} onclick={() => con.cur?.term.clear()}><Trash2 class="size-3.5 text-dim" />{t.clear()}</button>
-				<span class="mx-0.5 h-3.5 w-px bg-line-2"></span>
-				<span class="inline-flex items-center gap-1.5 rounded-full border border-line bg-field px-2.5 py-0.5 text-[11px] font-medium {con.cur?.status === 'on' ? 'text-ok' : con.cur?.status === 'err' ? 'text-err' : 'text-dim'}">
-					<span class="size-1.5 rounded-full {con.cur?.status === 'on' ? 'bg-ok shadow-[0_0_6px_rgba(52,211,153,0.6)]' : con.cur?.status === 'err' ? 'bg-err' : 'bg-dim-2'}"></span>
+				{#if con.cur?.lost}
+					<button class={hbtn} title={t.reconnect_tip()} onclick={() => con.cur?.reconnect()} data-restart><RotateCw class="size-3.5 text-dim" />{t.reconnect()}</button>
+				{/if}
+				<!-- Said only when something is wrong: a running terminal needs no words. -->
+				<span class={con.cur?.status === 'on' ? 'sr-only' : 'inline-flex items-center gap-1.5 rounded-full border border-line bg-field px-2.5 py-0.5 text-[11px] font-medium ' + (con.cur?.status === 'err' ? 'text-err' : 'text-dim')}>
 					<span data-st>{statusText}</span>
 				</span>
+				{#if con.cur}
+					<button class="{pbtn} {view === 'files' ? pbtnOn : ''}" aria-pressed={view === 'files'} onclick={showFiles} data-show-files><FileIcon class="size-3.5" />{t.panel_files()}</button>
+					<button class="{pbtn} {view === 'git' ? pbtnOn : ''}" aria-pressed={view === 'git'} onclick={showChanges} data-show-changes><GitCompare class="size-3.5" />{t.panel_changes()}</button>
+					<button class={pbtn} title={t.open_in_explorer()} aria-label={t.open_in_explorer()} onclick={() => con.cur && revealPath(con.cur.dir)} data-desktop data-reveal><FolderOpen class="size-3.5" /></button>
+				{/if}
 			</div>
 		</header>
 		{#if codexHint}

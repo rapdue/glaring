@@ -567,9 +567,7 @@ class ConsoleStore implements TabHost {
 		requestAnimationFrame(() => this.cur?.term.focus());
 	}
 
-	restartTab() {
-		const t = this.cur;
-		if (!t) return;
+	restartTab(t: Tab) {
 		const from = this.pk(t.dir);
 		t.restart();
 		this.saveMeta();
