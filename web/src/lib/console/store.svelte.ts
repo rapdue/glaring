@@ -9,6 +9,7 @@ import { colorOf, type StoredLabels } from '#lib/labels.js';
 import { settings } from '#lib/settings.svelte.js';
 import { baseName } from '#lib/format.js';
 import { Tab, type TabHost, type TabMeta } from './tab.svelte.js';
+import { subagents } from './subagents.svelte.js';
 import { claimPage, openPageWindow, solo, takenPages } from './windows.svelte.js';
 
 export type Shell = { id: string; name: string; icon: string };
@@ -517,6 +518,7 @@ class ConsoleStore implements TabHost {
 		this.act = id;
 		// Selecting a tab shows its session; the questions open only when asked for.
 		this.askOpen = 0;
+		subagents.close();
 		for (const t of this.tabs) t.el.classList.toggle('act', t.id === id);
 		const t = this.cur;
 		if (!t) return;

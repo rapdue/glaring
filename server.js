@@ -11,6 +11,7 @@ const { openStore, dataDir } = require('./store');
 const { syncHooks, wantedHooks, stateOf, conversationOf } = require('./agent-hooks');
 const instance = require('./instance');
 const { createMcp, mcpConfig } = require('./mcp');
+const { createSubagents } = require('./subagents');
 const zlib = require('zlib');
 const { hostAllowed, originAllowed, parseHosts } = require('./hosts');
 const { createAuth } = require('./auth');
@@ -476,7 +477,18 @@ const api = {
     fs.writeFileSync(fp, Buffer.from(m[2], 'base64'));
     return { path: fp };
   },
+  // Subagents of the AI CLIs in the given tabs (subagents.js): [{id, kind}] -> {id: [subagent]}.
+  async subagents(p) {
+    const list = Array.isArray(p.tabs) ? p.tabs.slice(0, 100) : [];
+    return Object.fromEntries(list.filter(x => ptySessions.has(x?.id)).map(x => [x.id, subagents.list(x.id, x.kind)]));
+  },
+  // What one of them did, after the entry `after`.
+  async subagent(p) {
+    const out = ptySessions.has(p.tab) ? subagents.read(p.tab, p.kind, p.agent, Number(p.after ?? -1)) : null;
+    return out || { gone: true };
+  },
   async killpty(q) {
+    subagents.forget(q.id);
     ptySessions.kill(q.id);
     return { ok: true };
   },
@@ -775,7 +787,7 @@ const handler = async (req, res) => {
     const fn = api[name];
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
@@ -815,6 +827,7 @@ let sessCache = { at: 0, val: { ok: false, sessions: [] } };
 const HOOK_TOKEN = require('crypto').randomBytes(24).toString('hex');
 let hookUrl = '';
 const agentStates = new Map();
+const subagents = createSubagents();
 const hasHookToken = req => req.headers['x-hearth-token'] === HOOK_TOKEN;
 let mcpUrl = '', mcpFile = '';
 const ptySessions = createPtySessions({
@@ -839,6 +852,7 @@ async function agentState(req, res, url) {
   let data = {};
   try { data = JSON.parse(body) || {}; } catch {}
   const tab = url.searchParams.get('tab') || '';
+  if (ptySessions.has(tab)) subagents.event(tab, url.searchParams.get('cli') || '', url.searchParams.get('event'), data);
   const state = stateOf(url.searchParams.get('event'), data, agentStates.get(tab));
   if (state && ptySessions.setState(tab, state, url.searchParams.get('cli') || '')) agentStates.set(tab, state);
   // After the state, which tells the window which CLI runs in the tab.
@@ -867,6 +881,7 @@ wss.on('connection', (ws, req) => {
   if (gate) ws.login = gate.tokenOf(req);
   const u = new URL(req.url, 'http://localhost');
   const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  if (u.searchParams.get('restart') === '1') subagents.forget(u.searchParams.get('id'));
   const session = ptySessions.attach({
     id: u.searchParams.get('id') || '',
     cwd: u.searchParams.get('cwd'),

@@ -101,7 +101,9 @@ const TARGETS = {
   claude: {
     file: d => path.join(d, 'settings.json'),
     apply: (config, on, { scriptDir, platform }) => mergeEvents(config,
-      [['SessionStart'], ['UserPromptSubmit'], ['PermissionRequest'], ['Notification', NOTIFY], ['PostToolUse'], ['Stop'], ['StopFailure'], ['SessionEnd']],
+      [['SessionStart'], ['UserPromptSubmit'], ['PermissionRequest'], ['Notification', NOTIFY], ['PostToolUse'], ['Stop'], ['StopFailure'], ['SessionEnd'],
+        // For the list of subagents (subagents.js); they change no state of the tab.
+        ['SubagentStart'], ['SubagentStop']],
       on, ev => ({ type: 'command', ...commands(scriptDir, 'claude', ev).exec(platform), timeout: 5 })),
   },
   // Codex runs new hooks only after they are trusted once (/hooks in Codex).

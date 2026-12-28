@@ -29,6 +29,12 @@ browser tab, and comes back after a restart.
   With *Auto move session to new folder* (off by default) a tab follows a `cd` in PowerShell, cmd or Bash,
   and its AI CLI (needs the hooks), to the section of the folder or worktree. A section opened that way closes again with its last
   tab, and a section without tabs closes when its folder is deleted.
+- **Subagents, read only.** The subagents that Claude Code, Codex, GitHub Copilot and Antigravity
+  start themselves are listed under their tab (running or finished, with their duration, nested ones
+  indented). A click shows the task, the tool calls and the answer in place of the terminal, as they
+  happen; nothing can be typed to them. Needs the status through hooks. Hearth reads this from the CLI's
+  own logs, whose format is not documented and may change with a new version of the CLI. Codex stores
+  the task of a subagent encrypted, so it is not shown.
 - **Questions on a page.** Tell Claude Code to *ask me in Hearth*: its questions, each with a
   recommended answer, show on a page of the tab instead of the terminal, and the answers go back to
   the session when you submit them. Unanswered questions stay with their tab over a restart; their answers are then typed into the resumed session. Only for Claude Code tabs opened by Hearth, which gets the tool

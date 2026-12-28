@@ -14,6 +14,7 @@
 	import { menu } from './menu.svelte.js';
 	import InlineEdit from './InlineEdit.svelte';
 	import TabCard from './TabCard.svelte';
+	import SubagentList from './SubagentList.svelte';
 	import { revealPath } from './actions.js';
 
 	let { g }: { g: Group } = $props();
@@ -141,7 +142,7 @@
 	{/if}
 	{#if !col && g.list.length}
 		<div class="flex flex-col gap-0.5 px-1.5 pt-1 pb-1.5">
-			{#each g.list as tab (tab.id)}<TabCard {tab} />{/each}
+			{#each g.list as tab (tab.id)}<TabCard {tab} /><SubagentList {tab} />{/each}
 		</div>
 	{/if}
 </div>

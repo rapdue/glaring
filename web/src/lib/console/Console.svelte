@@ -34,6 +34,8 @@
 	import SettingsPage from './SettingsPage.svelte';
 	import FilesView from './FilesView.svelte';
 	import AskView from './AskView.svelte';
+	import SubagentView from './SubagentView.svelte';
+	import { subagents } from './subagents.svelte.js';
 	import MessageQuestion from '@lucide/svelte/icons/message-circle-question-mark';
 	import PageBar from './PageBar.svelte';
 	import { solo } from './windows.svelte.js';
@@ -86,7 +88,7 @@
 	const groups = $derived(con.groups(query));
 	const keys = $derived(groups.map((g) => g.key));
 	const allCol = $derived(keys.length > 0 && keys.every((k) => con.collapsed.has(k)));
-	const view = $derived(con.gitRepo ? 'git' : con.filesDir ? 'files' : !con.cur ? 'empty' : con.cur.ask && con.askOpen === con.cur.ask.id ? 'ask' : 'term');
+	const view = $derived(con.gitRepo ? 'git' : con.filesDir ? 'files' : !con.cur ? 'empty' : con.cur.ask && con.askOpen === con.cur.ask.id ? 'ask' : subagents.open?.tab === con.cur.id ? 'sub' : 'term');
 	// Codex runs Hearth's hooks only once they are trusted: said in its tab until one has reported.
 	const codexHint = $derived(
 		view === 'term' &&
@@ -159,13 +161,14 @@
 	onMount(() => {
 		const cwd = (page.url.searchParams.get('cwd') || '').trim();
 		con.init(wrap, cwd);
+		const stopSubagents = subagents.start(() => con.tabs);
 		if (cwd) {
 			history.replaceState(history.state, '', route(sidePage, gitParam));
 			requestAnimationFrame(() => document.querySelector(`[data-k="${CSS.escape(con.pk(cwd))}"]`)?.scrollIntoView({ block: 'nearest' }));
 		}
 		const ro = new ResizeObserver(() => !con.gitRepo && con.cur?.fitNow());
 		ro.observe(wrap);
-		return () => ro.disconnect();
+		return () => (ro.disconnect(), stopSubagents());
 	});
 	onDestroy(() => con.destroy());
 
@@ -195,6 +198,10 @@
 			e.stopPropagation();
 			con.stepPage(e.key === 'PageUp' ? -1 : 1);
 			if (sidePage) go('', con.gitRepo);
+		} else if (e.key === 'Escape' && view === 'sub' && !sidePage) {
+			e.preventDefault();
+			e.stopPropagation();
+			subagents.close();
 		} else if (e.key === 'Escape' && con.hookAsk) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -353,6 +360,11 @@
 		{#if view === 'ask' && con.cur}
 			{#key con.cur.id}
 				<AskView tab={con.cur} />
+			{/key}
+		{/if}
+		{#if view === 'sub' && subagents.open}
+			{#key subagents.open.tab + subagents.open.agent}
+				<SubagentView {...subagents.open} />
 			{/key}
 		{/if}
 		{#if view === 'empty'}

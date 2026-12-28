@@ -404,7 +404,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     for (const l of sess.listeners) if (l !== except && l.resize) l.resize({ cols: sess.cols, rows: sess.rows });
   }
 
-  return { attach, kill, setState, follow, converse, ask };
+  return { attach, kill, setState, follow, converse, ask, has: id => sessions.has(id) };
 }
 
 module.exports = { createPtySessions, resolveShell, listShells, findGitBash, loginShell, winPowerShell };
