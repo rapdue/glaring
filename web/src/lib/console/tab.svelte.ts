@@ -11,6 +11,7 @@ import { t } from '#lib/i18n.svelte.js';
 import { settings } from '#lib/settings.svelte.js';
 import { THEMES, resolveTheme } from '#lib/themes.js';
 import { KeyboardModes } from './keys.js';
+import { skipHiddenSelectionDraws } from './paused-selection.js';
 
 export type TabStatus = 'conn' | 'on' | 'off' | 'err';
 
@@ -173,6 +174,7 @@ export class Tab {
 		this.fit = new FitAddon();
 		this.term.loadAddon(this.fit);
 		this.term.open(this.el);
+		skipHiddenSelectionDraws(this.term);
 		this.#measureWithFont();
 		this.#wire();
 	}
