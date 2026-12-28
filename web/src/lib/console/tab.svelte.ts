@@ -4,6 +4,7 @@
 
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
+import { WebLinksAddon } from '@xterm/addon-web-links';
 import '@xterm/xterm/css/xterm.css';
 import './fonts/fonts.css';
 import { agentOfCommand, detectInOutput, detectInTitle, isAgent, isShellTitle } from '#lib/agents.js';
@@ -75,7 +76,7 @@ export type TabMeta = {
 	moved?: string;
 };
 
-// Links printed by programs (OSC 8, e.g. gh or git): open directly, without xterm's confirm and
+// Links printed by programs (OSC 8, e.g. gh or git, or a URL in the text): open directly, without xterm's confirm and
 // its blank window first, which the desktop app blocks. Only http(s); the app hands them to the browser.
 const linkHandler = {
 	allowNonHttpProtocols: false,
@@ -191,6 +192,7 @@ export class Tab {
 		});
 		this.fit = new FitAddon();
 		this.term.loadAddon(this.fit);
+		this.term.loadAddon(new WebLinksAddon(linkHandler.activate));
 		this.term.open(this.el);
 		skipHiddenSelectionDraws(this.term);
 		this.#measureWithFont();

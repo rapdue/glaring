@@ -5,7 +5,7 @@ desktop app and the Docker image) contains code of these libraries:
 
 | Library | License |
 | --- | --- |
-| [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`, `@xterm/addon-fit`) | MIT |
+| [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`, `@xterm/addon-fit`, `@xterm/addon-web-links`) | MIT |
 | [Cascadia Code](https://github.com/microsoft/cascadia-code) (Cascadia Mono NF, terminal font; license in `web/src/lib/console/fonts/LICENSE`) | OFL-1.1 |
 | [highlight.js](https://github.com/highlightjs/highlight.js) | BSD-3-Clause |
 | [Svelte](https://github.com/sveltejs/svelte), [SvelteKit](https://github.com/sveltejs/kit) | MIT |
@@ -22,7 +22,7 @@ npm dependencies of the server (installed by `npm install`, bundled into the des
 The full license texts of every package are in its folder under `node_modules` (and
 `web/node_modules`). The ones with notices that must travel with the code:
 
-## xterm.js, @xterm/addon-fit — MIT
+## xterm.js, @xterm/addon-fit, @xterm/addon-web-links — MIT
 
 ```
 Copyright (c) 2017-2019, The xterm.js authors (https://github.com/xtermjs/xterm.js)
