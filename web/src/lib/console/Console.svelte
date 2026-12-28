@@ -26,6 +26,8 @@
 	import { termFont } from './tab.svelte.js';
 	import GitView from '#lib/git/GitView.svelte';
 	import { con } from './store.svelte.js';
+	import RemoteView from './RemoteView.svelte';
+	import { embedded, remote, tellParent } from './remote.svelte.js';
 	import { menu } from './menu.svelte.js';
 	import AgentIcon from './AgentIcon.svelte';
 	import Sections from './Sections.svelte';
@@ -91,6 +93,11 @@
 	});
 
 	const groups = $derived(con.groups(query));
+	const unseen = $derived(con.unseen + remote.unseen);
+	// Inside a local Hearth: it shows the dot of this server.
+	$effect(() => {
+		if (embedded) tellParent({ hearth: 'state', unseen: con.unseen, working: con.tabs.some((t) => t.working) });
+	});
 	const keys = $derived(groups.map((g) => g.key));
 	const allCol = $derived(keys.length > 0 && keys.every((k) => con.collapsed.has(k)));
 	const view = $derived(con.gitRepo ? 'git' : con.filesDir ? 'files' : !con.cur ? 'empty' : con.cur.ask && con.askOpen === con.cur.ask.id ? 'ask' : subagents.open?.tab === con.cur.id ? 'sub' : 'term');
@@ -239,7 +246,7 @@
 
 <svelte:window onfocus={onFocus} onkeydowncapture={onKey} />
 <svelte:document onpastecapture={onPaste} />
-<svelte:head><title>{con.unseen ? `(${con.unseen}) ` : ''}{soloName ? soloName + ' – Hearth' : 'Hearth'}</title></svelte:head>
+<svelte:head><title>{unseen ? `(${unseen}) ` : ''}{soloName ? soloName + ' – Hearth' : 'Hearth'}</title></svelte:head>
 
 <div class="flex h-full {dragging ? 'cursor-col-resize select-none' : ''}">
 	<aside class="flex w-[270px] min-w-[190px] flex-none flex-col border-r border-line bg-panel" style:width={sideW || undefined} data-side>
@@ -250,9 +257,11 @@
 			<button class="{tib} {sidePage === 'folders' ? tibOn : ''}" title={t.folders()} onclick={() => toggle('folders')} data-nav="folders"><FolderIcon class="size-4" /></button>
 			{#if !solo}<a class={tib} href="/analytics" title={t.analytics_tip()} data-nav="analytics"><ChartBar class="size-4" /></a>{/if}
 			<button class="{tib} {sidePage === 'history' ? tibOn : ''}" title={t.history_tip()} onclick={() => toggle('history')} data-nav="history"><History class="size-4" /></button>
-			<button class="{tib} {con.notifyOn ? tibOn : ''}" title={con.notifyOn ? t.notify_on() : t.notify_off()} onclick={() => con.toggleNotify()} data-nav="notify">
-				{#if con.notifyOn}<Bell class="size-4" />{:else}<BellOff class="size-4" />{/if}
-			</button>
+			{#if !embedded}
+				<button class="{tib} {con.notifyOn ? tibOn : ''}" title={con.notifyOn ? t.notify_on() : t.notify_off()} onclick={() => con.toggleNotify()} data-nav="notify">
+					{#if con.notifyOn}<Bell class="size-4" />{:else}<BellOff class="size-4" />{/if}
+				</button>
+			{/if}
 			<button class="{tib} {sidePage === 'settings' ? tibOn : ''}" title={t.settings()} onclick={() => toggle('settings')} data-nav="settings"
 				><span class="relative"><Cog class="size-4" />{#if con.appOutdated || con.outdatedClis}<span class="absolute -top-0.5 -right-0.5 size-[7px] rounded-full bg-warn ring-2 ring-panel" title={con.appOutdated ? t.hearth_update_available({ version: con.appUpdate?.ready || con.appUpdate?.latest || '' }) : t.updates_available({ count: String(con.outdatedClis) })} data-updates-dot></span>{/if}</span></button
 			>
@@ -397,3 +406,5 @@
 		<img src="/favicon.svg" alt="" class="size-40 drop-shadow-[0_0_48px_rgba(249,115,22,0.45)]" />Hearth
 	</button>
 {/if}
+
+{#if remote.link?.paired && remote.link.port && !solo}<RemoteView />{/if}

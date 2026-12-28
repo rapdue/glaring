@@ -50,13 +50,20 @@ function createGate({ auth, hookToken, onRevoked, onRemoved = () => {}, now = Da
       if (path === '/auth/state') return reply(res, 200, { remote: true, loggedIn: !!current });
       if (path !== '/auth/devices') return reply(res, 404, { error: 'not found' });
       if (!current) return reply(res, 401, { error: 'Log in first' });
-      return reply(res, 200, { passkeys: auth.passkeys(), sessions: auth.sessions().map(s => ({ ...s, current: s.id === current.id })) });
+      return reply(res, 200, { paired: current.paired, passkeys: auth.passkeys(), sessions: auth.sessions().map(s => ({ ...s, current: s.id === current.id })) });
     }
     if (req.method !== 'POST' || req.headers['x-gv'] !== '1') return reply(res, 403, { error: 'forbidden' });
-    if (!current && tooMany(req)) return reply(res, 429, { error: 'Too many attempts, wait a few minutes' });
+    if (!current && path !== '/auth/pair/poll' && tooMany(req)) return reply(res, 429, { error: 'Too many attempts, wait a few minutes' });
     const loggedIn = ({ token: t }) => reply(res, 200, { ok: true }, { 'Set-Cookie': cookie(t, 30 * 24 * 3600) });
     try {
       const p = await body(req);
+      // Another Hearth has no login yet: it starts a pairing and asks whether it was approved. The
+      // id it asks with cannot be guessed, so asking does not count as an attempt.
+      if (path === '/auth/pair/start') return reply(res, 200, auth.startPairing(p.label));
+      if (path === '/auth/pair/poll') return reply(res, 200, auth.pollPairing(p.id));
+      // A paired Hearth works in the terminals; who may log in is decided in a browser.
+      if (current?.paired && ['/auth/register/options', '/auth/register', '/auth/devices/remove', '/auth/pair/approve'].includes(path))
+        return reply(res, 403, { error: 'Not with a paired Hearth: open the server in a browser' });
       const label = String(req.headers['user-agent'] || '');
       switch (path) {
         case '/auth/setup': return reply(res, 200, { valid: auth.setupValid(p.setup) });
@@ -74,6 +81,7 @@ function createGate({ auth, hookToken, onRevoked, onRemoved = () => {}, now = Da
         case '/auth/login': return loggedIn(await auth.login({ ceremony: p.ceremony, response: p.response, label }));
       }
       if (!current) return reply(res, 401, { error: 'Log in first' });
+      if (path === '/auth/pair/approve') return reply(res, 200, { ok: true, name: auth.approvePairing(p.code, current) });
       if (path === '/auth/logout') {
         auth.logout(token);
         onRevoked();
@@ -111,7 +119,7 @@ function createGate({ auth, hookToken, onRevoked, onRemoved = () => {}, now = Da
       if (OPEN_PAGES.has(path) || path.startsWith('/_app/')) return false;
       if (auth.session(tokenOf(req))) return false;
       if (path.startsWith('/api/')) return reply(res, 401, { error: 'Log in first' }), true;
-      res.writeHead(302, { Location: '/login' });
+      res.writeHead(302, { Location: path === '/pair' ? '/login?next=/pair' : '/login' });
       res.end();
       return true;
     },

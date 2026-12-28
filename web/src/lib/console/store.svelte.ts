@@ -10,6 +10,7 @@ import { settings } from '#lib/settings.svelte.js';
 import { baseName } from '#lib/format.js';
 import { Tab, type TabHost, type TabMeta } from './tab.svelte.js';
 import { subagents } from './subagents.svelte.js';
+import { embedded, remote, tellParent, type FrameMessage } from './remote.svelte.js';
 import { claimPage, openPageWindow, solo, takenPages } from './windows.svelte.js';
 
 export type Shell = { id: string; name: string; icon: string };
@@ -76,6 +77,13 @@ class ConsoleStore implements TabHost {
 	#aiPend: Record<string, { kind: string; dir: string; secs: number[] }> = {};
 	#aiStore = true;
 	#onPageHide = () => this.flushAiTime(true);
+	/** Inside a local Hearth: whether that shows this page. */
+	#shown = false;
+	#onFrame = (e: MessageEvent<FrameMessage>) => {
+		if (e.source !== window.parent) return;
+		if (e.data?.hearth === 'shown') this.#shown = !!e.data.shown;
+		else if (e.data?.hearth === 'open' && this.tabs.some((t) => t.id === (e.data as { tab: string }).tab)) this.selectTab(e.data.tab);
+	};
 
 	// ---- shared state in the settings ----
 	pk = (p: string) => settings.pk(p);
@@ -271,6 +279,13 @@ class ConsoleStore implements TabHost {
 			setInterval(() => this.#checkWindows(), 1000),
 			setInterval(() => this.fetchPodman(), 10000)
 		);
+		if (embedded) {
+			addEventListener('message', this.#onFrame);
+			tellParent({ hearth: 'ready' });
+		} else if (!settings.env.remote && !solo) {
+			remote.load();
+			this.#intervals.push(setInterval(() => remote.load(), 3000));
+		}
 		addEventListener('pagehide', this.#onPageHide);
 		addEventListener('online', this.#onWake);
 		addEventListener('focus', this.#onWake);
@@ -281,6 +296,7 @@ class ConsoleStore implements TabHost {
 	destroy() {
 		this.flushAiTime(true);
 		removeEventListener('pagehide', this.#onPageHide);
+		removeEventListener('message', this.#onFrame);
 		removeEventListener('online', this.#onWake);
 		removeEventListener('focus', this.#onWake);
 		document.removeEventListener('visibilitychange', this.#onWake);
@@ -382,7 +398,7 @@ class ConsoleStore implements TabHost {
 
 	/** The window is looked at again: so is its open tab. */
 	seen() {
-		if (!this.cur?.unread) return;
+		if (!this.cur?.unread || remote.open) return;
 		this.cur.unread = false;
 		this.saveMeta();
 	}
@@ -390,12 +406,15 @@ class ConsoleStore implements TabHost {
 	notify(tab: Tab, msg: string) {
 		if (!this.owns(tab)) return; // the window showing it tells
 		// The open tab counts too while the window is in the background.
-		if ((tab.id !== this.act || !document.hasFocus()) && !tab.unread) {
+		if ((tab.id !== this.act || remote.open || !document.hasFocus()) && !tab.unread) {
 			tab.unread = true;
 			tab.doneAt = Date.now();
 			this.saveMeta();
 		}
-		if (this.notifyOn && (tab.id !== this.act || document.hidden)) {
+		// The window around decides about the notification: it has the permission and the setting.
+		if (embedded) {
+			if (tab.id !== this.act || !this.#shown || document.hidden) tellParent({ hearth: 'notify', tab: tab.id, title: tab.title, body: msg || t.notify_done() });
+		} else if (this.notifyOn && (tab.id !== this.act || document.hidden || remote.open)) {
 			const n = new Notification(tab.title, { body: msg || t.notify_done() });
 			n.onclick = () => {
 				window.focus();
@@ -516,6 +535,7 @@ class ConsoleStore implements TabHost {
 			return;
 		}
 		if (!keepView) {
+			remote.show(false);
 			this.hideGit();
 			this.filesDir = '';
 		}

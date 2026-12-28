@@ -159,6 +159,24 @@ podman exec hearth-server node server.js setup-link
 
 After a reboot of the server the CLIs start again once a window connects.
 
+### Pair your Hearth with the server
+
+The Hearth on your computer can show the server as a page of its own, next to your local pages: its
+terminals and their state, pasting images, and notifications. Both need Hearth 1.12.0 or later.
+
+1. On your computer: *Settings* → *Your server*, enter the server's address. A code appears.
+2. Open the server in the browser with the button below it, log in with your passkey and enter the code.
+
+The server then lists this Hearth among the logins, where you can remove it; unused for 30 days, it
+ends by itself. **The token on your computer runs commands on the server**: treat the computer like a
+logged-in browser. A paired Hearth cannot add passkeys or remove logins itself, but whoever can run
+commands on the server can change its database.
+
+The server's page is the server's own UI, loaded through a second port of your Hearth that only this
+computer reaches, so it cannot touch your local terminals. It works where Hearth is opened on the
+computer it runs on (desktop app, `localhost`). When the versions differ, the page says so and offers
+to update the server (`hearth update`, which ends the terminals there).
+
 ## Phone (Android)
 
 Read your tabs and send new prompts from the phone, in the same network as the computer.

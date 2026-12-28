@@ -4,6 +4,8 @@
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
+	import Server from '@lucide/svelte/icons/server';
+	import { remote } from './remote.svelte.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import { ALL, con } from './store.svelte.js';
 	import InlineEdit from './InlineEdit.svelte';
@@ -46,6 +48,17 @@
 		{#each con.pages as p (p.id)}
 			{@render chip(p.id, p.name)}
 		{/each}
+		{#if remote.link?.paired}
+			<button
+				class="flex h-[26px] max-w-[140px] flex-none items-center gap-1.5 rounded-md px-2.5 text-[11.5px] font-medium text-dim transition-colors hover:bg-hover hover:text-foreground"
+				title={remote.link.url}
+				onclick={() => remote.show(true)}
+				data-page-server
+			>
+				{#if remote.working}<span class="size-[7px] flex-none animate-pulse rounded-full bg-warn" data-page-dot="working"></span>{:else if remote.unseen}<span class="size-[7px] flex-none rounded-full bg-link" data-page-dot="done"></span>{/if}
+				<Server class="size-3 flex-none" /><span class="truncate">{remote.host.split('.')[0]}</span>
+			</button>
+		{/if}
 		<button
 			class="flex h-[26px] flex-none items-center gap-1 rounded-md border border-dashed border-line-2/70 px-2 text-[11.5px] text-dim transition-colors hover:border-dim hover:text-foreground"
 			title={t.page_add()}

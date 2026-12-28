@@ -17,7 +17,8 @@ const { createSubagents } = require('./subagents');
 const zlib = require('zlib');
 const { createMirror } = require('./screen-text');
 const { createMobile } = require('./mobile');
-const { hostAllowed, originAllowed, parseHosts } = require('./hosts');
+const { createRemoteLink } = require('./remote-link');
+const { hostAllowed, originAllowed, fromOtherPort, parseHosts } = require('./hosts');
 const { createAuth } = require('./auth');
 const { createGate } = require('./server-auth');
 const EXTRA_HOSTS = parseHosts(process.env.HEARTH_HOSTS);
@@ -52,7 +53,7 @@ const auth = PUBLIC_URL ? createAuth({ store: getStore(), url: PUBLIC_URL }) : n
 const gate = auth && createGate({ auth, hookToken: req => hasHookToken(req), onRevoked: () => closeRevoked(), onRemoved: () => mobile.forget() });
 if (auth) EXTRA_HOSTS.push(auth.host);
 // Open folders or programs on the desktop of the machine, or open the server to the machine's network.
-const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'resolvepaths', 'browseraccess', 'appupdateact']);
+const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'resolvepaths', 'browseraccess', 'appupdateact', 'remote', 'remoteact']);
 
 // VS Code's command line, started without a shell (paths are passed as they are).
 // Windows: code.cmd only runs Code.exe with cli.js (in a versioned folder), so run those directly.
@@ -88,7 +89,7 @@ function git(cwd, args) {
 // The UI: a single-page app built from web/ (npm run web:build) into web/build. Its pages are
 // routes of the app; files under /_app/immutable/ have content hashes in their names.
 const WEB = path.join(__dirname, 'web', 'build');
-const WEB_ROUTES = ['/', '/folders', '/history', '/settings', '/analytics', '/git', '/login', '/setup'];
+const WEB_ROUTES = ['/', '/folders', '/history', '/settings', '/analytics', '/git', '/login', '/setup', '/pair'];
 const MIME = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.json': 'application/json', '.txt': 'text/plain', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 // Text files go out compressed, which matters over a network; fonts (woff2) and images already are.
 const gzipped = new Map(); // file -> { mtime, data }
@@ -168,6 +169,16 @@ const api = {
     catch (e) { return { error: e.code === 'EADDRINUSE' ? `Port ${p.port} is already in use` : e.message, ...browserState() }; }
   },
   savetabs(p) { return getStore().saveTabs(p); },
+  // The paired server (remote-link.js).
+  remote(q) { return remoteLink.status(q.refresh === '1'); },
+  // pair (with the server's url), cancel, forget, update (the server, to this version).
+  async remoteact(p) {
+    if (p.action === 'pair') return remoteLink.pair(p.url);
+    if (p.action === 'cancel') return remoteLink.cancel();
+    if (p.action === 'forget') return remoteLink.forget();
+    if (p.action === 'update') return remoteLink.update();
+    throw new Error('Unknown action');
+  },
   mobile() { return mobile.status(); },
   // on/off (with the port), pair (show a code for a new phone), forget (unpair all).
   async mobileact(p) {
@@ -777,10 +788,16 @@ const api = {
   },
 };
 
+// Another program's page on this machine is another origin, told apart by its port only: it must not
+// reach the terminals. Among them the paired server's UI (remote-link.js). With a login (gate) the
+// check of server-auth.js is stricter already.
+const otherPort = req => !gate && fromOtherPort(req.headers.origin, req.headers.host);
 const handler = async (req, res) => {
   // Only loopback names (and HEARTH_HOSTS), and no requests sent by other sites' pages.
-  if (!hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS)) return send(res, 403, { error: 'Hearth: host not allowed (HEARTH_HOSTS)' });
+  if (!hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS) || otherPort(req)) return send(res, 403, { error: 'Hearth: host not allowed (HEARTH_HOSTS)' });
   const url = new URL(req.url, 'http://localhost');
+  // With a paired server its page runs beside this UI: it must not put this one into a frame.
+  if (!gate && remoteLink.active()) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   // The phone's paths have their own login, the pairing (mobile.js).
   if (gate && (url.pathname === '/m' || url.pathname.startsWith('/m/'))) return mobile.handle(req, res).catch(() => res.destroy());
   if (gate && gate.handle(req, res, url)) return;
@@ -808,7 +825,7 @@ const handler = async (req, res) => {
     const fn = api[name];
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
@@ -867,6 +884,7 @@ const mobile = createMobile({
     try { return JSON.parse(getStore().getSettings().settings['consoleTabs@' + SERVER_ID] || '[]'); } catch { return []; }
   },
 });
+const remoteLink = createRemoteLink({ file: path.join(dataDir(), 'remote.json'), version: VERSION });
 const mcp = createMcp({ ask: ptySessions.ask, version: VERSION });
 function writeMcpConfig() {
   try {
@@ -961,7 +979,7 @@ function listen(srv, port, host, gated) {
   srv.on('connection', s => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
   srv.on('upgrade', (req, socket, head) => {
     if (new URL(req.url, 'http://localhost').pathname !== '/ws/pty' || (gated && !hasToken(req))
-      || !hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS)
+      || !hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS) || otherPort(req)
       || (gate && !gate.upgradeAllowed(req))) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
   });
@@ -1002,6 +1020,7 @@ async function start(port = PORT, host = HOST, { token = null, id = process.env.
     syncAgentHooks();
     try { adoptOldTabs(id); } catch {}
     await mobile.restore();
+    await remoteLink.restore();
     return p;
   } catch (e) { instance.releaseLock(dataDir(), id, process.pid); throw e; }
 }

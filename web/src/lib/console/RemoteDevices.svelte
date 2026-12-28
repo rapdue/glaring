@@ -33,7 +33,8 @@
 
 <section data-devices>
 	<div class={head}>{t.passkeys()}</div>
-	<div class={card}>
+	{#if list?.paired}<p class="px-1 pb-1.5 text-[11px] text-dim">{t.remote_paired_devices()}</p>{/if}
+	<div class={card} class:hidden={list?.paired}>
 		{#each list?.passkeys || [] as p (p.id)}
 			<div class={row} data-passkey>
 				<span class={lab}>{p.name}<span class="text-[11px] text-dim">{t.last_used({ when: when(p.used) })}</span></span>
@@ -52,8 +53,8 @@
 	<div class={card}>
 		{#each list?.sessions || [] as s (s.id)}
 			<div class={row} data-session>
-				<span class={lab}>{deviceName(s.label)}<span class="text-[11px] text-dim">{s.current ? t.this_device() : t.last_used({ when: when(s.used) })}</span></span>
-				{#if !s.current}<button class={btn} onclick={() => run(() => removeDevice({ session: s.id }))}>{t.remove()}</button>{/if}
+				<span class={lab}>{s.paired ? s.label : deviceName(s.label)}<span class="text-[11px] text-dim">{s.current ? t.this_device() : t.last_used({ when: when(s.used) })}</span></span>
+				{#if !s.current && !list?.paired}<button class={btn} onclick={() => run(() => removeDevice({ session: s.id }))}>{t.remove()}</button>{/if}
 			</div>
 		{/each}
 		<div class={row}>

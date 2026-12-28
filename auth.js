@@ -7,6 +7,12 @@ const { generateRegistrationOptions, verifyRegistrationResponse, generateAuthent
 const SETUP_TTL = 15 * 60 * 1000;
 const SESSION_IDLE = 30 * 24 * 3600 * 1000;
 const CEREMONY_TTL = 5 * 60 * 1000;
+// Pairing another Hearth: the code it shows is entered here by somebody who is logged in.
+const PAIR_TTL = 10 * 60 * 1000;
+const MAX_PAIRINGS = 5;
+// No letters and digits that look alike.
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
+const cleanCode = code => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // Logins can be started by anyone: the oldest open ones are dropped beyond this.
 const MAX_CEREMONIES = 100;
 
@@ -56,18 +62,51 @@ function createAuth({ store, url, now = Date.now }) {
     if (!s) return null;
     if (now() - s.used > SESSION_IDLE) { db.removeSession(key); return null; }
     db.touchSession(key, now());
-    return { id: key.slice(0, 16), label: s.label, passkey: s.passkey };
+    return { id: key.slice(0, 16), label: s.label, passkey: s.passkey, paired: !!s.paired };
   }
 
-  function openSession(passkey, label) {
+  function openSession(passkey, label, paired = false) {
     const token = random();
-    db.addSession({ hash: hash(token), passkey, label: String(label || '').slice(0, 200), at: now() });
+    db.addSession({ hash: hash(token), passkey, label: String(label || '').slice(0, 200), at: now(), paired });
     return { token };
+  }
+
+  // Another Hearth asking to be paired: id (secret, only it knows) -> {code, label, passkey, expires}.
+  const pairings = new Map();
+  function openPairings() {
+    for (const [id, p] of pairings) if (p.expires < now()) pairings.delete(id);
+    return pairings;
   }
 
   return {
     origin,
     host,
+
+    /** For a Hearth that wants to be paired: the code to show, and the id to ask with. */
+    startPairing(label) {
+      const open = openPairings();
+      while (open.size >= MAX_PAIRINGS) open.delete(open.keys().next().value);
+      const id = random(), code = Array.from({ length: 8 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
+      open.set(id, { code, label: String(label || '').slice(0, 100), passkey: '', expires: now() + PAIR_TTL });
+      return { id, code: code.slice(0, 4) + '-' + code.slice(4) };
+    },
+
+    /** Somebody logged in (current: their session) enters the code. Returns the other Hearth's name. */
+    approvePairing(code, current) {
+      const p = [...openPairings().values()].find(x => !x.passkey && x.code === cleanCode(code));
+      if (!p) throw new Error('Wrong or expired code');
+      p.passkey = current.passkey;
+      return p.label;
+    },
+
+    /** {token} once approved, {waiting} until then, {} when there is no such request (any more). */
+    pollPairing(id) {
+      const p = openPairings().get(String(id));
+      if (!p) return {};
+      if (!p.passkey) return { waiting: true };
+      pairings.delete(String(id));
+      return openSession(p.passkey, p.label, true);
+    },
     setupValid,
     session,
 
@@ -127,7 +166,7 @@ function createAuth({ store, url, now = Date.now }) {
     },
 
     logout(token) { db.removeSession(hash(token)); },
-    sessions: () => db.sessions().filter(s => now() - s.used <= SESSION_IDLE).map(({ hash: h, ...s }) => ({ id: h.slice(0, 16), ...s })),
+    sessions: () => db.sessions().filter(s => now() - s.used <= SESSION_IDLE).map(({ hash: h, paired, ...s }) => ({ id: h.slice(0, 16), ...s, paired: !!paired })),
     revokeSession(id) { for (const s of db.sessions()) if (s.hash.slice(0, 16) === id) db.removeSession(s.hash); },
     passkeys: () => db.passkeys().map(({ id, name, created, used }) => ({ id, name, created, used })),
     removePasskey(id) { db.removePasskey(id); },

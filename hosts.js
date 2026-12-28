@@ -24,4 +24,15 @@ function originAllowed(origin, extra = []) {
   try { return hostAllowed(new URL(origin).host, extra); } catch { return false; }
 }
 
-module.exports = { hostAllowed, originAllowed, parseHosts };
+// true: a page of this machine on another port than the one asked. Cookies and the Host check tell
+// ports not apart, the origin does.
+function fromOtherPort(origin, host) {
+  if (!origin) return false;
+  try {
+    const o = new URL(origin), h = hostName(o.host);
+    if (!(LOOPBACK.has(h) || h.endsWith('.localhost'))) return false;
+    return o.host !== new URL(o.protocol + '//' + host).host;
+  } catch { return true; }
+}
+
+module.exports = { hostAllowed, originAllowed, fromOtherPort, parseHosts };

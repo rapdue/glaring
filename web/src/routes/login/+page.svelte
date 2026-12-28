@@ -12,7 +12,8 @@
 		try {
 			await logIn();
 			// A full load: the settings come from the server now.
-			location.assign('/');
+			// Only the pairing page asks to come back: no address from the link is followed.
+			location.assign(new URLSearchParams(location.search).get('next') === '/pair' ? '/pair' : '/');
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 			busy = false;

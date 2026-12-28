@@ -13,6 +13,7 @@
 	import RemoteDevices from './RemoteDevices.svelte';
 	import CliVersion from './CliVersion.svelte';
 	import PhoneAccess from './PhoneAccess.svelte';
+	import LinkedServer from './LinkedServer.svelte';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -189,6 +190,7 @@
 					</div>
 				{/if}
 				<PhoneAccess />
+				{#if !settings.env.remote}<LinkedServer />{/if}
 				<div class={row}>
 					<span class={lab}>{t.notifications()}<span class={desc}>{t.notifications_desc()}</span></span>
 					<Switch checked={notif} onCheckedChange={() => con.toggleNotify()} data-set="notify" />

@@ -267,10 +267,13 @@ test('a CLI installed while the page is open appears in the + menu', async ({ pa
 		route.fulfill({ json: [{ id: 'shell', name: 'Shell', icon: '$_' }, ...(installed ? [{ id: 'claude', name: 'Claude Code', icon: '✦' }] : [])] })
 	);
 	await page.goto('/');
+	// A terminal that connects takes the focus: the open menu would not hear Escape then.
+	await expect(page.locator('[data-st]')).toHaveText('TTY active');
 	await page.locator('[data-newb]').click();
 	await expect(page.locator('[data-sh="shell"]')).toBeVisible();
 	await expect(page.locator('[data-sh="claude"]')).toHaveCount(0);
 	await page.keyboard.press('Escape');
+	await expect(page.locator('[data-menu]')).toHaveCount(0);
 
 	installed = true;
 	await page.locator('[data-newb]').click();

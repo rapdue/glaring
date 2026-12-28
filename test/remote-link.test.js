@@ -1,0 +1,165 @@
+// Two real servers: a remote one with a passkey login, and a local Hearth that pairs with it.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn, execFileSync } = require('child_process');
+const fs = require('fs');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+const WebSocket = require('ws');
+const { fakePasskey } = require('./fake-passkey');
+
+const SERVER = path.join(__dirname, '..', 'server.js');
+const VERSION = require('../package.json').version;
+const dirs = ['remote', 'local'].map(n => fs.mkdtempSync(path.join(os.tmpdir(), `hearth-link-${n}-`)));
+const freePort = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+const children = [];
+let remote, local, cookie, env;
+
+async function start(data, id, extra) {
+  const port = await freePort();
+  const e = { ...process.env, PORT: String(port), HOST: '127.0.0.1', HEARTH_DATA: data, HEARTH_ID: id, ...extra(port) };
+  for (const k of ['HEARTH_PUBLIC_URL', 'HEARTH_HOSTS']) if (!(k in extra(port))) delete e[k];
+  const child = spawn(process.execPath, [SERVER], { env: e, stdio: ['ignore', 'pipe', 'inherit'] });
+  children.push(child);
+  await new Promise((resolve, reject) => {
+    child.stdout.on('data', d => { if (String(d).includes('Hearth: http')) resolve(); });
+    child.once('exit', code => reject(new Error('server ended: ' + code)));
+  });
+  return { port, url: `http://localhost:${port}`, env: e };
+}
+
+const post = (server, route, body = {}, headers = {}) => fetch(server.url + route, {
+  method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', 'x-gv': '1', ...headers }, body: JSON.stringify(body),
+});
+const status = async () => (await fetch(local.url + '/api/remote?refresh=1')).json();
+const act = async body => (await post(local, '/api/remoteact', body)).json();
+async function until(fn, what) {
+  for (let i = 0; i < 100; i++) {
+    const v = await fn();
+    if (v) return v;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  assert.fail('timed out: ' + what);
+}
+
+before(async () => {
+  // A stand-in for the `hearth` command of an installed server: it ends the server, as the restart does.
+  const bin = path.join(dirs[0], 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'hearth'), '#!/bin/sh\necho "$@"\necho Restarting\nsleep 0.3\nkill $PPID\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(dirs[0], '.profile'), `PATH="${bin}:$PATH"\n`);
+  remote = await start(dirs[0], 'link-remote', port => ({ HEARTH_PUBLIC_URL: `http://localhost:${port}`, HOME: dirs[0], SHELL: '/bin/sh' }));
+  local = await start(dirs[1], 'link-local', () => ({}));
+  env = remote.env;
+  const setup = execFileSync(process.execPath, [SERVER, 'setup-link'], { env, encoding: 'utf8' }).match(/\/setup#([\w-]+)/)[1];
+  const key = fakePasskey();
+  const { ceremony, options } = await (await post(remote, '/auth/register/options', { setup })).json();
+  const res = await post(remote, '/auth/register', { ceremony, response: key.create(options, remote.url), name: 'Test' });
+  cookie = res.headers.get('set-cookie').split(';')[0];
+});
+
+after(async () => {
+  await Promise.all(children.map(c => new Promise(r => { c.once('exit', r); c.kill(); })));
+  for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('pairing needs the code entered by somebody who is logged in', async () => {
+  const started = await act({ action: 'pair', url: remote.url });
+  assert.match(started.pairing.code, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  assert.equal(started.pairing.url, remote.url + '/pair');
+  assert.equal((await post(remote, '/auth/pair/approve', { code: started.pairing.code })).status, 401);
+  assert.equal((await post(remote, '/auth/pair/approve', { code: 'AAAA-AAAA' }, { cookie })).status, 400);
+  assert.equal((await status()).paired, false);
+  const ok = await (await post(remote, '/auth/pair/approve', { code: started.pairing.code.toLowerCase() }, { cookie })).json();
+  assert.equal(ok.name, `Hearth (${os.hostname()})`);
+  const s = await until(async () => { const v = await status(); return v.paired && v.serverVersion && v; }, 'paired');
+  assert.equal(s.serverVersion, VERSION);
+  assert.equal(s.behind, '');
+  const saved = fs.readFileSync(path.join(dirs[1], 'remote.json'), 'utf8');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dirs[1], 'remote.json')).mode & 0o077, 0);
+  // The token stays in the file: the UI never gets it.
+  assert.ok(!JSON.stringify(s).includes(JSON.parse(saved).token));
+});
+
+const proxy = async () => {
+  const s = await status();
+  const url = `http://127.0.0.1:${s.port}`;
+  const first = await fetch(`${url}/?k=${s.key}`, { redirect: 'manual' });
+  assert.equal(first.status, 302);
+  assert.equal(first.headers.get('location'), '/');
+  return { ...s, url, host: `127.0.0.1:${s.port}`, cookie: first.headers.get('set-cookie').split(';')[0] };
+};
+const socket = (url, headers) => new Promise(resolve => {
+  const ws = new WebSocket(url, { headers });
+  ws.once('message', m => resolve({ ws, first: JSON.parse(m) }));
+  ws.once('error', () => resolve(null));
+});
+
+test('the proxy shows the server to a browser with its key only', async () => {
+  const p = await proxy();
+  assert.equal((await fetch(p.url + '/api/settings')).status, 403);
+  assert.equal((await fetch(p.url + '/?k=wrong', { redirect: 'manual' })).status, 403);
+  const res = await fetch(p.url + '/api/settings', { headers: { cookie: p.cookie } });
+  assert.equal((await res.json()).env.server, 'link-remote');
+  assert.equal(res.headers.get('x-frame-options'), null);
+  assert.match(res.headers.get('content-security-policy'), /frame-ancestors/);
+  assert.equal((await post({ url: p.url }, '/api/savetabs', {}, { cookie: p.cookie, origin: 'http://evil.example' })).status, 403);
+  assert.equal((await post({ url: p.url }, '/api/savetabs', {}, { cookie: p.cookie, origin: p.url })).status, 200);
+});
+
+test('terminals of the server work through the proxy', async () => {
+  const p = await proxy();
+  assert.equal(await socket(`ws://${p.host}/ws/pty?id=t1&cols=80&rows=24`, { origin: p.url }), null);
+  const t = await socket(`ws://${p.host}/ws/pty?id=t1&cols=80&rows=24`, { origin: p.url, cookie: p.cookie });
+  assert.equal(t.first.type, 'init');
+  let out = '';
+  t.ws.on('message', m => { const j = JSON.parse(m); if (j.type === 'data') out += j.data; });
+  t.ws.send(JSON.stringify({ type: 'input', data: 'echo link-$((40+2))\r' }));
+  await until(() => out.includes('link-42'), 'output');
+  t.ws.close();
+});
+
+test('the server’s page on the other port does not reach the local terminals', async () => {
+  const p = await proxy();
+  assert.equal((await fetch(local.url + '/api/settings', { headers: { origin: p.url } })).status, 403);
+  assert.equal(await socket(`ws://127.0.0.1:${local.port}/ws/pty?id=x&cols=80&rows=24`, { origin: p.url }), null);
+  assert.equal((await fetch(local.url + '/')).headers.get('x-frame-options'), 'SAMEORIGIN');
+});
+
+test('a paired Hearth cannot change who may log in, and can be removed', async () => {
+  const p = await proxy();
+  const via = { cookie: p.cookie, origin: p.url };
+  for (const route of ['/auth/register/options', '/auth/devices/remove', '/auth/pair/approve'])
+    assert.equal((await post({ url: p.url }, route, {}, via)).status, 403, route);
+  const devices = await (await fetch(remote.url + '/auth/devices', { headers: { cookie } })).json();
+  const paired = devices.sessions.filter(s => s.paired);
+  assert.equal(paired.length, 1);
+
+  // Removed on the server: the next look notices.
+  await post(remote, '/auth/devices/remove', { session: paired[0].id }, { cookie });
+  const s = await until(async () => { const v = await status(); return v.expired && v; }, 'expired');
+  assert.equal(s.paired, false);
+  assert.equal(s.port, 0);
+});
+
+test('forgetting the server logs the paired Hearth out there', async () => {
+  const { pairing } = await act({ action: 'pair', url: remote.url });
+  await post(remote, '/auth/pair/approve', { code: pairing.code }, { cookie });
+  await until(async () => (await status()).paired, 'paired again');
+  assert.equal((await act({ action: 'forget' })).paired, false);
+  const devices = await (await fetch(remote.url + '/auth/devices', { headers: { cookie } })).json();
+  assert.equal(devices.sessions.filter(s => s.paired).length, 0);
+  assert.ok(!fs.existsSync(path.join(dirs[1], 'remote.json')));
+});
+
+// Last: it ends the remote server.
+test('updating the server runs `hearth update` with this version there', { skip: process.platform === 'win32' }, async () => {
+  const { pairing } = await act({ action: 'pair', url: remote.url });
+  await post(remote, '/auth/pair/approve', { code: pairing.code }, { cookie });
+  await until(async () => (await status()).paired, 'paired');
+  assert.equal((await act({ action: 'update' })).update.state, 'running');
+  const s = await until(async () => { const v = await status(); return v.update.state !== 'running' && v; }, 'updated');
+  assert.equal(s.update.state, 'done', s.update.log);
+  assert.match(s.update.log, new RegExp(`update --ref v${VERSION.replaceAll('.', '\\.')}`));
+});

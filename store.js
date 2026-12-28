@@ -34,6 +34,8 @@ function openStore(file = path.join(dataDir(), 'hearth.db')) {
     create table if not exists passkeys (id text primary key, public_key blob not null, counter integer not null, name text not null, created integer not null, used integer not null);
     create table if not exists logins (hash text primary key, passkey text not null, label text not null, created integer not null, used integer not null);
     create table if not exists setup_links (hash text primary key, expires integer not null);
+    -- logins that are a paired Hearth (auth.js), not a browser
+    create table if not exists paired_logins (hash text primary key);
   `);
   const q = {
     initialized: db.prepare(`select 1 from meta where key = 'initialized'`),
@@ -70,8 +72,10 @@ function openStore(file = path.join(dataDir(), 'hearth.db')) {
     usePasskey: db.prepare(`update passkeys set counter = ?, used = ? where id = ?`),
     removePasskey: db.prepare(`delete from passkeys where id = ?`),
     addSession: db.prepare(`insert into logins (hash, passkey, label, created, used) values (?, ?, ?, ?, ?)`),
-    session: db.prepare(`select passkey, label, created, used from logins where hash = ?`),
-    sessions: db.prepare(`select hash, passkey, label, created, used from logins order by used desc`),
+    session: db.prepare(`select passkey, label, created, used, hash in (select hash from paired_logins) as paired from logins where hash = ?`),
+    sessions: db.prepare(`select hash, passkey, label, created, used, hash in (select hash from paired_logins) as paired from logins order by used desc`),
+    addPaired: db.prepare(`insert into paired_logins (hash) values (?)`),
+    dropPaired: db.prepare(`delete from paired_logins where hash not in (select hash from logins)`),
     touchSession: db.prepare(`update logins set used = ? where hash = ?`),
     removeSession: db.prepare(`delete from logins where hash = ?`),
     removeSessionsOf: db.prepare(`delete from logins where passkey = ?`),
@@ -85,14 +89,14 @@ function openStore(file = path.join(dataDir(), 'hearth.db')) {
     passkey: id => a.passkey.get(id) || null,
     passkeys: () => a.passkeys.all(),
     usePasskey(id, counter, at) { a.usePasskey.run(counter, at, id); },
-    removePasskey(id) { tx(() => { a.removeSessionsOf.run(id); a.removePasskey.run(id); }); },
-    addSession({ hash, passkey, label, at }) { a.addSession.run(hash, passkey, label, at, at); },
+    removePasskey(id) { tx(() => { a.removeSessionsOf.run(id); a.dropPaired.run(); a.removePasskey.run(id); }); },
+    addSession({ hash, passkey, label, at, paired }) { tx(() => { a.addSession.run(hash, passkey, label, at, at); if (paired) a.addPaired.run(hash); }); },
     session: hash => a.session.get(hash) || null,
     sessions: () => a.sessions.all(),
     touchSession(hash, at) { a.touchSession.run(at, hash); },
-    removeSession(hash) { a.removeSession.run(hash); },
+    removeSession(hash) { tx(() => { a.removeSession.run(hash); a.dropPaired.run(); }); },
     // Everything about logins, for the tests.
-    dump: () => ['passkeys', 'logins', 'setup_links'].map(t => db.prepare(`select * from ${t}`).all()),
+    dump: () => ['passkeys', 'logins', 'setup_links', 'paired_logins'].map(t => db.prepare(`select * from ${t}`).all()),
   };
 
   return {
