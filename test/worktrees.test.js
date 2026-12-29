@@ -28,6 +28,17 @@ test('a worktree is added beside the repository, belongs to it and is removed ag
   await worktrees.add(dir, 'feature/x');
 });
 
+test('the linked worktrees are those on disk, wherever they are', async () => {
+  const away = path.join(path.dirname(dir), 'elsewhere');
+  git('worktree', 'add', '-q', '-b', 'away', away);
+  const branches = async () => (await worktrees.linked(dir)).map(w => w.branch).sort();
+  assert.deepEqual(await branches(), ['away', 'feature/x']);
+  assert.ok((await worktrees.linked(away)).some(w => w.path === away));
+  // Deleted by hand: git still lists it, as prunable.
+  fs.rmSync(away, { recursive: true, force: true });
+  assert.deepEqual(await branches(), ['feature/x']);
+});
+
 test('bad names and the main checkout are refused', async () => {
   await assert.rejects(worktrees.add(dir, '--force'), /valid branch/);
   await assert.rejects(worktrees.add(dir, 'ok', '--detach'), /valid base/);

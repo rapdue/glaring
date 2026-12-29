@@ -27,7 +27,7 @@ export function cmpVersion(a: string, b: string) {
 	return 0;
 }
 export type CliVersion = { cmd: string; version: string; latest: string; update: string; outdated: boolean };
-export type GInfo = { branch: string; ins: number; del: number; name: string; gone?: boolean; main?: string };
+export type GInfo = { branch: string; ins: number; del: number; name: string; gone?: boolean; main?: string; trees?: { path: string; branch: string }[] };
 /** Containers of a section's compose project; urls: web addresses of the running ones. */
 export type Pod = { running: number; total: number; services: string[]; engines?: string[]; urls?: string[] };
 /** A sidebar page (workspace) with its own sections, e.g. work and private. */
@@ -809,13 +809,19 @@ class ConsoleStore implements TabHost {
 			this.#assign(k, page);
 			if (terminal || !this.#hasTabs(k)) this.addTab(dir, this.defShell);
 		}
-		this.fetchInfo(dir);
+		// The repository's section counts its worktrees: ask it again too, this one may be new.
+		this.fetchInfo(dir).then(() => {
+			const main = this.ginfo[k]?.main;
+			if (main) this.fetchInfo(main);
+		});
 	}
 	/** Removes a worktree with its terminals; nothing is closed when it cannot be removed. */
 	async removeWorktree(key: string, dir: string) {
 		await post('worktreeremove', { path: dir, check: true });
+		const main = this.ginfo[key]?.main;
 		this.closeGroup(key);
 		await post('worktreeremove', { path: dir });
+		if (main) this.fetchInfo(main);
 	}
 
 	// ---- views ----

@@ -468,12 +468,13 @@ const api = {
     // gone: the folder was deleted. Not when its drive or share is missing too: that one may come back.
     if (!dir) return { branch: '', ins: 0, del: 0, name: '', gone: !!q.cwd && fs.existsSync(path.parse(path.resolve(q.cwd)).root) };
     const name = path.basename(dir) || dir;
+    const linked = worktrees.linked(dir).catch(() => []);
     try {
       const branch = (await git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
       const s1 = await git(dir, ['diff', '--shortstat']);
       const s2 = await git(dir, ['diff', '--cached', '--shortstat']);
       const add = (s, re) => +(re.exec(s1)?.[1] || 0) + +(re.exec(s2)?.[1] || 0);
-      return { branch, ins: add(s1, /(\d+) insertion/), del: add(s1, /(\d+) deletion/), name, main: worktrees.mainCheckout(dir) };
+      return { branch, ins: add(s1, /(\d+) insertion/), del: add(s1, /(\d+) deletion/), name, main: worktrees.mainCheckout(dir), trees: await linked };
     } catch { return { branch: '', ins: 0, del: 0, name }; }
   },
   async worktrees(q) { return { worktrees: await worktrees.list(q.repo) }; },

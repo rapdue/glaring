@@ -58,6 +58,7 @@
 	"reconnect": "Neu verbinden",
 	"reconnect_tip": "Verbindet wieder; im Tab wird nichts beendet",
 	"menu_rename": "Umbenennen",
+	"worktrees_badge": "Worktrees: {count}",
 	"worktree_new": "Neuer Worktree …",
 	"worktree_open": "Worktree öffnen",
 	"worktree_branch": "Branch-Name",

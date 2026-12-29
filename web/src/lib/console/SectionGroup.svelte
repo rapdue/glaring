@@ -9,6 +9,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import GitBranch from '@lucide/svelte/icons/git-branch';
+	import Split from '@lucide/svelte/icons/git-fork';
 	import { t } from '#lib/i18n.svelte.js';
 	import { con, type Group } from './store.svelte.js';
 	import { at, menu } from './menu.svelte.js';
@@ -29,6 +30,9 @@
 	const col = $derived(con.collapsed.has(g.key));
 	const work = $derived([g, ...g.kids].some((x) => x.list.some((tab) => tab.working)));
 	const gi = $derived(con.ginfo[g.key]);
+	// The repository's worktrees beside its main checkout, wherever they are; also those not shown here.
+	const trees = $derived(gi?.trees ?? []);
+	const treesTitle = $derived([t.worktrees_badge({ count: String(trees.length) }), ...trees.map((w) => (w.branch ? `${w.branch} · ${w.path}` : w.path))].join('\n'));
 	// Folded up, a section shows its tabs (and those of its worktrees) as a row of logos.
 	const tabs = $derived([g, ...g.kids].flatMap((x) => x.list));
 
@@ -94,6 +98,7 @@
 		onkeydown={() => {}}
 	>
 		{#if col}<ChevronRight class="size-3.5 flex-none text-dim" />{:else}<ChevronDown class="size-3.5 flex-none text-dim" />{/if}
+		{#if trees.length}<span class="flex flex-none items-center gap-0.5 rounded-full border border-line-2 bg-field/80 px-1.5 py-px font-mono text-[10px] text-dim tabular-nums" title={treesTitle} data-wt-badge><Split class="size-2.5" />{trees.length}</span>{/if}
 		{#if renaming}
 			<InlineEdit value={con.grpNames[g.key] || g.name} onsave={(v) => con.renameGroup(g.key, v)} ondone={() => (con.renaming = null)} />
 		{:else}

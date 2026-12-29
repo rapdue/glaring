@@ -33,6 +33,9 @@ async function list(dir) {
   });
 }
 
+/** The linked worktrees that still exist on disk, without the main checkout. */
+const linked = async dir => (await list(dir)).filter(w => !w.main && !w.missing).map(w => ({ path: w.path, branch: w.branch }));
+
 /** A new worktree for the branch (created from base when it is new), beside the main checkout. */
 async function add(dir, branch, base = '') {
   const name = String(branch || '').trim();
@@ -71,4 +74,4 @@ async function remove(dir) {
   }
 }
 
-module.exports = { mainCheckout, list, add, removable, remove };
+module.exports = { mainCheckout, list, linked, add, removable, remove };
