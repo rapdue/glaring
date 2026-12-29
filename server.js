@@ -18,6 +18,7 @@ const { createMcp, mcpConfig } = require('./mcp');
 const { createHandover } = require('./handover');
 const { createTriggers } = require('./triggers');
 const { createSubagents } = require('./subagents');
+const { createLimits } = require('./limits');
 const zlib = require('zlib');
 const { createMirror } = require('./screen-text');
 const { createMobile } = require('./mobile');
@@ -625,6 +626,8 @@ const api = {
     }
     return (usageCache = { at: now, val: { ok: true, model, dOut, dIn, dCache, dTurns, h5Out, h5Turns } }).val;
   },
+  // Used share of each AI CLI's plan (limits.js).
+  async limits(q) { return planLimits.read(q.fresh === '1'); },
   async podman() {
     if (podCache.at > Date.now() - 3000) return podCache.val;
     return (podCache = { at: Date.now(), val: await listContainers() }).val;
@@ -992,6 +995,7 @@ function readOpenCode(fn) {
 
 let podCache = { at: 0, val: { ok: false, byDir: {} } };
 let usageCache = { at: 0, val: { ok: false } };
+const planLimits = createLimits();
 let cliVersionCache = { at: 0, val: null };
 let anaCache = { at: 0, val: { ok: false } };
 let sessCache = { at: 0, val: { ok: false, sessions: [] } };

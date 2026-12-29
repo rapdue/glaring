@@ -47,6 +47,13 @@ browser tab, and comes back after a restart.
   With *Auto move session to new folder* (off by default) a tab follows a `cd` in PowerShell, cmd or Bash,
   and its AI CLI (needs the hooks), to the section of the folder or worktree. A section opened that way closes again with its last
   tab, and a section without tabs closes when its folder is deleted.
+- **Plan limits.** The bottom of the sidebar shows, for each CLI you are logged in to, how much of its
+  plan Claude Code, Codex, GitHub Copilot and Antigravity have used and when that resets. To get the
+  numbers Glaring asks Anthropic (at most every 15 minutes), OpenAI and GitHub with the login the CLI
+  stored (for Copilot that of the GitHub CLI for the same account, or `COPILOT_GITHUB_TOKEN`); each
+  token goes only to its own vendor and is never renewed. These addresses are not documented and may
+  change. For Antigravity it runs `agy usage`. On macOS Claude Code has no numbers (login in the
+  keychain).
 - **Subagents, read only.** The subagents that Claude Code, Codex, GitHub Copilot and Antigravity
   start themselves are listed under their tab (running or finished, with their duration, nested ones
   indented). A click shows the task, the tool calls and the answer in place of the terminal, as they

@@ -8,6 +8,14 @@ export const fmtDur = (s: number) => {
 	return h ? `${h}h ${m}m` : m ? `${m}m ${r}s` : `${r}s`;
 };
 
+/** Time left, in its two largest units: 2d 11h, 4h 56m, 21m. */
+export const fmtUntil = (ms: number) => {
+	const m = Math.max(1, Math.round(ms / 60000)),
+		h = Math.floor(m / 60),
+		d = Math.floor(h / 24);
+	return d ? `${d}d ${h % 24}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
+};
+
 export const fmtTok = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : '' + (n || 0));
 
 export const fmtSize = (n: number | null | undefined) =>
