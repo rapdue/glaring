@@ -12,7 +12,7 @@ async function setup(t) {
   let onShown = () => {};
   listener.questions = q => { shown.push(q); onShown(); };
   const handle = sessions.attach({ id: 't1', cwd: '/work', shell: 'pwsh', cols: 100, rows: 30 }, listener);
-  const server = http.createServer(createMcp({ ask: sessions.ask }));
+  const server = http.createServer(createMcp({ ask: sessions.ask, show: sessions.show }));
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const rpc = (method, params, { id = 1, tab = 't1', signal } = {}) => fetch(`http://127.0.0.1:${server.address().port}/`, {
@@ -29,7 +29,7 @@ test('the handshake offers the tool', async t => {
   const init = await (await rpc('initialize', { protocolVersion: '2025-03-26' })).json();
   assert.equal(init.result.protocolVersion, '2025-03-26');
   const list = await (await rpc('tools/list')).json();
-  assert.deepEqual(list.result.tools.map(x => x.name), ['ask_user']);
+  assert.deepEqual(list.result.tools.map(x => x.name), ['ask_user', 'show_page']);
 });
 
 test('a call waits for the answers of the tab and returns them', async t => {
@@ -82,14 +82,23 @@ test('no tab, no questions', async t => {
   assert.equal((await (await ask([])).json()).result.isError, true);
 });
 
+test('a page is handed over, unless the tab or the page is missing', async t => {
+  const { rpc } = await setup(t);
+  const call = async (args, o) => (await (await rpc('tools/call', { name: 'show_page', arguments: args }, o)).json()).result;
+  assert.equal((await call({ title: 'Report', html: '<p>hi</p>' })).isError, undefined);
+  assert.equal((await call({ title: 'x', html: 'x'.repeat(500001) })).isError, true);
+  assert.equal((await call({ title: '', html: '<p></p>' })).isError, true);
+  assert.equal((await call({ title: 'x', html: '<p></p>' }, { tab: 'nope' })).isError, true);
+});
+
 test('only Claude Code is started with the MCP server', () => {
   const lin = { platform: 'linux', env: { SHELL: '/bin/bash' }, exists: p => p === '/bin/bash', mcp: "/o'x/mcp.json" };
   assert.equal(resolveShell('claude', { ...lin, resume: '__last__' }).args[1],
-    `echo; claude --mcp-config '/o'\\''x/mcp.json' --allowedTools mcp__glaring__ask_user --continue; exec "/bin/bash" -il`);
+    `echo; claude --mcp-config '/o'\\''x/mcp.json' --allowedTools mcp__glaring__ask_user mcp__glaring__show_page --continue; exec "/bin/bash" -il`);
   assert.equal(resolveShell('codex', lin).args[1], 'echo; codex --no-daemon; exec "/bin/bash" -il');
   const win = { platform: 'win32', env: {}, exists: () => false, mcp: "C:\\a b\\o'x.json" };
   assert.match(resolveShell('claude', win).args[3], /claude --mcp-config 'C:\\a b\\o''x\.json' --allowedTools/);
   assert.deepEqual(resolveShell('claude', { ...win, via: 'cmd', resume: 'abc' }),
-    { file: 'cmd.exe', args: ['/k', 'claude', '--mcp-config', win.mcp, '--allowedTools', 'mcp__glaring__ask_user', '--resume', 'abc'] });
+    { file: 'cmd.exe', args: ['/k', 'claude', '--mcp-config', win.mcp, '--allowedTools', 'mcp__glaring__ask_user', 'mcp__glaring__show_page', '--resume', 'abc'] });
   assert.deepEqual(resolveShell('codex', { ...win, via: 'cmd' }).args, ['/k', 'codex --no-daemon']);
 });

@@ -49,6 +49,14 @@ browser tab, and comes back after a restart.
   recommended answer, show on a page of the tab instead of the terminal, and the answers go back to
   the session when you submit them. Unanswered questions stay with their tab over a restart; their answers are then typed into the resumed session. Only for Claude Code tabs opened by Glaring, which gets the tool
   through `--mcp-config`; its configuration is not changed.
+- **Pages from the agent.** Tell Claude Code to *show it in Glaring*: a report, table or diagram it
+  builds shows as a page. The page has no network access; a button on it can put text into the input
+  line, which you send yourself. Pages are saved under their section, survive restarts and are deleted
+  only when you delete them or close the section, which asks first. Only for Claude Code tabs opened
+  by Glaring.
+- **Folder views.** *Settings → General* adds web pages of your own (a board, a dashboard, a dev
+  server's preview) as buttons next to Files and Changes; `{folder}` in the address is the folder of
+  the tab. A page that forbids being framed stays empty.
 - **Sessions survive.** Open tabs and their output are kept by the server; after a restart the AI
   CLIs resume their last session. Old sessions can be reopened from the history.
   With the hooks on, each tab of Claude Code, Codex, GitHub Copilot and Antigravity remembers its

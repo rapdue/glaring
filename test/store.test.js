@@ -151,3 +151,18 @@ test('a new installation is one whose database was just made and that no browser
   assert.equal(upgraded.isNewInstall(), false);
   upgraded.close();
 });
+
+test('pages of a section are kept in the file until they are removed', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'glaring-docs-')), 'g.db');
+  let s = openStore(file);
+  const id = s.putDoc({ dir: '/work', title: 'Report', html: 'one' });
+  const other = s.putDoc({ dir: '/work', title: 'Chart', html: 'x' });
+  assert.equal(s.putDoc({ dir: '/work', title: 'Report', html: 'two' }), id, 'same title: replaced');
+  s.close();
+  s = openStore(file);
+  assert.deepEqual(s.docs().map(d => d.title), ['Report', 'Chart']);
+  assert.equal(s.doc(id).html, 'two');
+  s.removeDocs([id, other]);
+  assert.deepEqual(s.docs(), []);
+  s.close();
+});

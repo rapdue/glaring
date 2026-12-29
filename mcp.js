@@ -1,7 +1,9 @@
-// Glaring's MCP server for the AI CLIs, over HTTP. One tool, ask_user: the questions show on a page
-// of the tab that asked, and the call returns once the user has answered them there.
+// Glaring's MCP server for the AI CLIs, over HTTP. ask_user: the questions show on a page of the tab
+// that asked, and the call returns once the user has answered them there. show_page: an HTML page of
+// the agent's own is saved with the tab's section and shown; the call returns at once.
 const MAX_QUESTIONS = 20;
 const KEEPALIVE = 25000; // a call without progress is given up after a few minutes
+const MAX_PAGE = 500000; // characters of HTML
 
 const TOOL = {
   name: 'ask_user',
@@ -27,6 +29,29 @@ const TOOL = {
   },
 };
 
+const PAGE_TOOL = {
+  name: 'show_page',
+  description: 'Show the user an HTML page in Glaring, next to this terminal: a report, table, chart, diagram or comparison. Use it when the user asks to see something "in Glaring" that is not a question. '
+    + 'The page must be one self-contained document with inline CSS and JavaScript, and set its own background and text colour: it has no network access, and only data: images and fonts load. '
+    + 'A button may offer a follow-up with parent.postMessage({glaring: "reply", text: "..."}, "*"): the text is put into the user\'s input line, and the user decides whether to send it. '
+    + 'The page is kept with the project until the user deletes it. A page with the same title replaces the earlier one; use a new title for a new page. The call returns at once.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      title: { type: 'string', description: 'Short title of the page' },
+      html: { type: 'string', description: 'The whole HTML document' },
+    },
+    required: ['title', 'html'],
+  },
+};
+
+/** The page of a call, or null when there is nothing to show or it is too large. */
+function cleanPage(args) {
+  const title = typeof args?.title === 'string' ? args.title.trim().slice(0, 200) : '';
+  const html = typeof args?.html === 'string' ? args.html : '';
+  return title && html.trim() && html.length <= MAX_PAGE ? { title, html } : null;
+}
+
 const text = v => (typeof v === 'string' ? v.trim().slice(0, 20000) : '');
 
 /** The questions of a call as they are shown, or null when there is nothing to ask. */
@@ -43,8 +68,11 @@ function resultText(questions, result) {
   return 'The user answered in Glaring:\n\n' + questions.map((q, i) => `${i + 1}. ${q.title}\nAnswer: ${text(result.answers[i]) || '(left open)'}`).join('\n\n');
 }
 
-/** ask(tab, questions): {done: Promise<result>, cancel()}, or null when the tab does not exist. */
-function createMcp({ ask, version = '' }) {
+/**
+ * ask(tab, questions): {done: Promise<result>, cancel()}, or null when the tab does not exist.
+ * show(tab, {title, html}): saves and shows it; false when the tab does not exist.
+ */
+function createMcp({ ask, show, version = '' }) {
   const running = new Map(); // tab + request id -> cancel
 
   return async function mcp(req, res) {
@@ -53,7 +81,7 @@ function createMcp({ ask, version = '' }) {
     if (req.method !== 'POST') return reply(405);
     let body = '';
     req.setEncoding('utf8');
-    for await (const ch of req) if (body.length < 1e6) body += ch;
+    for await (const ch of req) if (body.length < 4e6) body += ch; // a page, escaped as JSON
     let msg;
     try { msg = JSON.parse(body); } catch { return reply(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
     const tab = String(req.headers['x-glaring-tab'] || '');
@@ -67,12 +95,18 @@ function createMcp({ ask, version = '' }) {
 
     if (method === 'initialize') return result({ protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'glaring', version } });
     if (method === 'ping') return result({});
-    if (method === 'tools/list') return result({ tools: [TOOL] });
+    if (method === 'tools/list') return result({ tools: [TOOL, PAGE_TOOL] });
     if (method !== 'tools/call') return error(-32601, 'Method not found');
+    const fail = message => result({ content: [{ type: 'text', text: message }], isError: true });
+    if (params.name === PAGE_TOOL.name) {
+      const page = cleanPage(params.arguments);
+      if (!page) return fail(`title and html are needed, html of at most ${MAX_PAGE} characters.`);
+      if (!show(tab, page)) return fail('This session has no Glaring tab: answer in the terminal.');
+      return result({ content: [{ type: 'text', text: 'The page is shown in Glaring.' }] });
+    }
     if (params.name !== TOOL.name) return error(-32602, 'Unknown tool');
 
     const questions = cleanQuestions(params.arguments?.questions);
-    const fail = message => result({ content: [{ type: 'text', text: message }], isError: true });
     if (!questions) return fail(`questions: 1 to ${MAX_QUESTIONS} entries, each with a title.`);
     const call = ask(tab, questions);
     if (!call) return fail('This session has no Glaring tab: ask in the terminal.');
@@ -113,4 +147,4 @@ const mcpConfig = () => ({
   },
 });
 
-module.exports = { createMcp, mcpConfig, cleanQuestions, resultText };
+module.exports = { createMcp, mcpConfig, cleanQuestions, cleanPage, resultText };

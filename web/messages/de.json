@@ -463,5 +463,20 @@
 	"guide_folder_shell": "Ordner und Shell",
 	"guide_folder_desc": "Wo neue Konsolen starten.",
 	"guide_shell_pwsh_desc": "Dein PowerShell-Profil wird geladen, und der Tab bleibt nach dem Ende einer CLI in PowerShell",
-	"guide_shell_cmd_desc": "AI-CLIs starten etwa eine halbe Sekunde schneller; danach ist der Tab ein cmd"
+	"guide_shell_cmd_desc": "AI-CLIs starten etwa eine halbe Sekunde schneller; danach ist der Tab ein cmd",
+	"folder_views": "Ordner-Ansichten",
+	"folder_views_desc": "Eigene Webseiten als Knöpfe neben Dateien und Änderungen. \\{folder\\} in der Adresse steht für den Ordner des offenen Tabs.",
+	"view_name": "Name",
+	"view_url": "Adresse",
+	"view_add": "Hinzufügen",
+	"view_remove": "Entfernen",
+	"view_reload": "Neu laden",
+	"view_open": "Im Browser öffnen",
+	"view_bad_url": "Diese Adresse kann nicht angezeigt werden: Sie muss mit http:// oder https:// beginnen und darf nicht Glaring selbst sein.",
+	"notify_page": "Zeigt dir eine Seite",
+	"doc_offered": "In die Eingabezeile von {tab} eingefügt, noch nicht gesendet",
+	"doc_not_ready": "Keine AI-CLI dieser Section kann gerade Text annehmen",
+	"doc_delete": "Seite löschen",
+	"doc_delete_confirm": "Seite «{title}» löschen?",
+	"section_close_confirm": "Diese Section hat gespeicherte Seiten ({count}). Beim Schliessen werden sie gelöscht. Section schliessen?"
 }

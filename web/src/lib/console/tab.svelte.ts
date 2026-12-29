@@ -47,6 +47,8 @@ export interface TabHost {
 	home(tab: Tab): void;
 	/** The same questions got another id: their page stays open. */
 	askMoved(from: number, to: number): void;
+	/** The tab's AI CLI saved a page (id). */
+	docArrived(tab: Tab, id: number): void;
 }
 
 /** Questions of the AI CLI, answered on their own page instead of in the terminal. */
@@ -479,7 +481,7 @@ export class Tab {
 		this.connect();
 	}
 
-	#onMessage(m: { type: string; cols?: number; rows?: number; fresh?: boolean; data?: string; code?: number; state?: string; replay?: boolean; cli?: string; dir?: string; create?: boolean; ask?: Ask | null; status?: string | Reported; conversation?: string }) {
+	#onMessage(m: { type: string; cols?: number; rows?: number; fresh?: boolean; data?: string; code?: number; state?: string; replay?: boolean; cli?: string; dir?: string; create?: boolean; ask?: Ask | null; doc?: number; status?: string | Reported; conversation?: string }) {
 		const fits = (m.cols || 0) > 20 && (m.rows || 0) > 5;
 		if (m.type === 'resize') {
 			if (fits)
@@ -539,6 +541,9 @@ export class Tab {
 				this.askLost = !!this.ask;
 			} else this.ask = null;
 			this.#host.saveMeta();
+		} else if (m.type === 'page' && m.doc) {
+			this.#host.docArrived(this, m.doc);
+			this.#host.notify(this, t.notify_page());
 		} else if (m.type === 'conversation') {
 			// What a restart, or a start after the server was gone, resumes.
 			const id = m.conversation || '';
@@ -621,6 +626,17 @@ export class Tab {
 		if (this.ws?.readyState !== 1) return false;
 		this.send({ type: 'answer', askId: this.ask.id, answers: dismiss ? null : [...this.drafts] });
 		return true;
+	}
+
+	/**
+	 * Text a page offers: into the input line as one line, not sent. false: not now (no program that
+	 * takes a paste, or it asks for a permission).
+	 */
+	offer(text: string) {
+		if (this.ws?.readyState !== 1 || this.#atShell || this.#waiting || !this.term.modes.bracketedPasteMode) return false;
+		const line = text.replace(/[\x00-\x1f\x7f-\x9f]+/g, ' ').trim().slice(0, 4000);
+		if (line) this.term.paste(line);
+		return !!line;
 	}
 
 	#answerLost(dismiss: boolean) {

@@ -27,7 +27,9 @@ export type Env = {
 // Shared everywhere, whatever server a window talks to.
 const SHARED = ['lang', 'theme', 'homeDir', 'diffMode', 'allb', 'consoleNotify', 'moreAi', 'consoleLabels', 'consoleGrpNames', 'secSort',
 	'consoleSecs', 'consoleCol', 'consoleSideW', 'appClose', 'agentHooks', 'agentHooksCli', 'consolePages', 'consoleSecPage', 'consoleCloneDir',
-	'consoleFont', 'consoleFontSize', 'cloneCard', 'autoMove', 'shellStart', 'codexHooksOk', 'consoleSecAuto', 'revealReuse', 'setupGuide'];
+	'consoleFont', 'consoleFontSize', 'cloneCard', 'autoMove', 'shellStart', 'codexHooksOk', 'consoleSecAuto', 'revealReuse', 'setupGuide',
+	// Set by the server when the saved pages changed.
+	'docsRev'];
 // Open tabs point at processes of one server, so they are shared per server only:
 // two servers sharing one list would each start every tab (AI sessions resumed twice).
 const PER_SERVER = ['consoleTabs'];

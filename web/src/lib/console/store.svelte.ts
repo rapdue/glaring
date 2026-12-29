@@ -32,6 +32,8 @@ export type GInfo = { branch: string; ins: number; del: number; name: string; go
 export type Pod = { running: number; total: number; services: string[]; engines?: string[]; urls?: string[] };
 /** A sidebar page (workspace) with its own sections, e.g. work and private. */
 export type Page = { id: string; name: string };
+/** A saved page of an AI CLI (show_page); dir: the folder of its section. */
+export type DocMeta = { id: number; dir: string; title: string; updated: number };
 /** The page that shows the sections of every page. */
 export const ALL = '__all__';
 export type SortMode = 'fixed' | 'alpha' | 'done';
@@ -57,6 +59,11 @@ class ConsoleStore implements TabHost {
 	gitRepo = $state('');
 	/** Folder shown in the file view ('' = none). */
 	filesDir = $state('');
+	/** Folder view (settings) shown for the open tab ('' = none). */
+	folderView = $state('');
+	/** Saved page shown in the main area (0 = none). */
+	docOpen = $state(0);
+	docs = $state.raw<DocMeta[]>([]);
 	/** Questions shown in place of their tab's terminal (their id, 0 = none). */
 	askOpen = $state(0);
 	query = $state('');
@@ -436,7 +443,8 @@ class ConsoleStore implements TabHost {
 		try {
 			const k = this.pk(dir), info = await get<GInfo>('tabinfo', { cwd: dir });
 			this.ginfo[k] = info;
-			if (info.gone && !this.#hasTabs(k)) this.#removeSection(k);
+			// With saved pages it stays until it is closed by hand: that asks first.
+			if (info.gone && !this.#hasTabs(k) && !this.docsIn(k).length) this.#removeSection(k);
 		} catch {
 			/* keep the last */
 		}
@@ -547,10 +555,12 @@ class ConsoleStore implements TabHost {
 			remote.show('');
 			this.nav.main();
 			this.filesDir = '';
+			this.folderView = '';
 		}
 		this.act = id;
 		// Selecting a tab shows its session; the questions open only when asked for.
 		this.askOpen = 0;
+		this.docOpen = 0;
 		subagents.close();
 		for (const t of this.tabs) t.el.classList.toggle('act', t.id === id);
 		const t = this.cur;
@@ -584,6 +594,45 @@ class ConsoleStore implements TabHost {
 			} else this.act = null;
 		}
 		this.saveMeta();
+	}
+
+	// ---- saved pages ----
+	async loadDocs() {
+		try {
+			this.docs = (await get<{ docs: DocMeta[] }>('docs')).docs;
+		} catch {
+			/* keep */
+		}
+	}
+	docsIn(key: string) {
+		return this.docs.filter((d) => this.pk(d.dir) === key);
+	}
+	openDoc(id: number) {
+		remote.show('');
+		this.nav.main();
+		this.filesDir = this.folderView = '';
+		this.askOpen = 0;
+		subagents.close();
+		this.docOpen = id;
+	}
+	/** A new page shows at once when one looks at the tab's terminal. */
+	async docArrived(tab: Tab, id: number) {
+		await this.loadDocs();
+		if (this.act === tab.id && !this.askOpen && !this.filesDir && !this.folderView && !this.gitRepo) this.docOpen = id;
+	}
+	closeDoc() {
+		this.docOpen = 0;
+		requestAnimationFrame(() => this.cur?.term.focus());
+	}
+	deleteDoc(doc: DocMeta) {
+		if (confirm(t.doc_delete_confirm({ title: doc.title }))) this.#removeDocs([doc]);
+	}
+	#removeDocs(docs: DocMeta[]) {
+		if (!docs.length) return;
+		const ids = docs.map((d) => d.id);
+		this.docs = this.docs.filter((d) => !ids.includes(d.id));
+		if (ids.includes(this.docOpen)) this.docOpen = 0;
+		post('docdelete', { ids }).catch(() => {});
 	}
 
 	openAsk(id: string) {
@@ -676,7 +725,16 @@ class ConsoleStore implements TabHost {
 		this.fetchInfo(dir);
 	}
 
-	closeGroup(key: string) {
+	/** false: the user keeps the section, because of its saved pages. */
+	confirmClose(key: string) {
+		const n = this.docsIn(key).length;
+		return !n || confirm(t.section_close_confirm({ count: String(n) }));
+	}
+
+	/** Closes a section with its tabs and saved pages. asked: confirmClose was answered already. */
+	closeGroup(key: string, asked = false) {
+		if (!asked && !this.confirmClose(key)) return;
+		this.#removeDocs(this.docsIn(key));
 		for (const t of this.tabs.filter((t) => this.pk(t.dir) === key)) this.closeTab(t.id);
 		this.#removeSection(key);
 	}
@@ -700,7 +758,7 @@ class ConsoleStore implements TabHost {
 	#hasTabs = (key: string) => this.tabs.some((t) => this.pk(t.dir) === key);
 	/** Called where a tab leaves a section (in the window that did it, which knows where it went). */
 	#dropAuto(key: string) {
-		if (settings.json<string[]>('consoleSecAuto', []).includes(key) && !this.#hasTabs(key)) this.#removeSection(key);
+		if (settings.json<string[]>('consoleSecAuto', []).includes(key) && !this.#hasTabs(key) && !this.docsIn(key).length) this.#removeSection(key);
 	}
 
 	renameGroup(key: string, v: string) {
@@ -767,6 +825,12 @@ class ConsoleStore implements TabHost {
 			if (!groups.has(key)) groups.set(key, { key, cwd: tab.dir, name: gi?.name || baseName(tab.dir), list: [], kids: [] });
 			groups.get(key)!.list.push(tab);
 		}
+		// A section with saved pages shows also without tabs.
+		for (const d of this.docs) {
+			const key = this.pk(d.dir);
+			if (groups.has(key) || (q && !d.title.toLowerCase().includes(q) && !d.dir.toLowerCase().includes(q))) continue;
+			groups.set(key, { key, cwd: d.dir, name: baseName(d.dir), list: [], kids: [] });
+		}
 		// The search covers the open page only; the page ALL shows (and searches) every page,
 		// naming each section's page.
 		const list = [...groups.values()].filter((g) => {
@@ -818,15 +882,22 @@ class ConsoleStore implements TabHost {
 	/** Removes a worktree with its terminals; nothing is closed when it cannot be removed. */
 	async removeWorktree(key: string, dir: string) {
 		await post('worktreeremove', { path: dir, check: true });
+		if (!this.confirmClose(key)) return;
 		const main = this.ginfo[key]?.main;
-		this.closeGroup(key);
+		this.closeGroup(key, true);
 		await post('worktreeremove', { path: dir });
 		if (main) this.fetchInfo(main);
 	}
 
 	// ---- views ----
+	showFolderView(id: string) {
+		this.filesDir = '';
+		if (this.gitRepo) this.nav.git('');
+		this.folderView = id;
+	}
 	showGit(repo: string) {
 		this.filesDir = '';
+		this.folderView = '';
 		this.nav.git(repo);
 	}
 	hideGit() {
@@ -834,6 +905,7 @@ class ConsoleStore implements TabHost {
 	}
 	showFiles(dir: string) {
 		this.nav.main();
+		this.folderView = '';
 		this.filesDir = dir;
 	}
 

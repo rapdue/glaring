@@ -463,5 +463,20 @@
 	"guide_folder_shell": "Folder and shell",
 	"guide_folder_desc": "Where new consoles start.",
 	"guide_shell_pwsh_desc": "Your PowerShell profile is loaded, and the tab stays PowerShell after a CLI ends",
-	"guide_shell_cmd_desc": "AI CLIs start about half a second faster; the tab is a cmd after they end"
+	"guide_shell_cmd_desc": "AI CLIs start about half a second faster; the tab is a cmd after they end",
+	"folder_views": "Folder views",
+	"folder_views_desc": "Web pages of your own as buttons next to Files and Changes. \\{folder\\} in the address stands for the folder of the open tab.",
+	"view_name": "Name",
+	"view_url": "Address",
+	"view_add": "Add",
+	"view_remove": "Remove",
+	"view_reload": "Reload",
+	"view_open": "Open in the browser",
+	"view_bad_url": "This address cannot be shown: it has to start with http:// or https:// and must not be Glaring itself.",
+	"notify_page": "Shows you a page",
+	"doc_offered": "Put into the input line of {tab}, not sent yet",
+	"doc_not_ready": "No AI CLI of this section can take text right now",
+	"doc_delete": "Delete page",
+	"doc_delete_confirm": "Delete the page “{title}”?",
+	"section_close_confirm": "This section has saved pages ({count}). Closing it deletes them. Close the section?"
 }

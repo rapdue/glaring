@@ -16,6 +16,7 @@
 	import InlineEdit from './InlineEdit.svelte';
 	import Worktree from './Worktree.svelte';
 	import TabCard from './TabCard.svelte';
+	import DocList from './DocList.svelte';
 	import AgentIcon from './AgentIcon.svelte';
 	import SubagentList from './SubagentList.svelte';
 	import { revealPath } from './actions.js';
@@ -171,6 +172,7 @@
 			{#each g.list as tab (tab.id)}<TabCard {tab} /><SubagentList {tab} />{/each}
 		</div>
 	{/if}
+	{#if !col}<DocList section={g.key} />{/if}
 	{#if !col && g.kids.length}
 		<div class="flex flex-col gap-0.5 px-1.5 pb-1.5">
 			{#each g.kids as kid (kid.key)}<Worktree g={kid} />{/each}

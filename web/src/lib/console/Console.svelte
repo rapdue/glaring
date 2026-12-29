@@ -44,6 +44,10 @@
 	import RepoMenu from './RepoMenu.svelte';
 	import WorktreeDialog from './WorktreeDialog.svelte';
 	import AskView from './AskView.svelte';
+	import DocView from './DocView.svelte';
+	import FolderView from './FolderView.svelte';
+	import { folderViews } from './folder-views.js';
+	import AppWindow from '@lucide/svelte/icons/app-window';
 	import SubagentView from './SubagentView.svelte';
 	import { subagents } from './subagents.svelte.js';
 	import MessageQuestion from '@lucide/svelte/icons/message-circle-question-mark';
@@ -88,6 +92,11 @@
 	const behind = () => (sidePage === 'settings' ? '' : sidePage);
 	con.nav = { git: (repo) => go(behind(), repo), main: () => go(behind(), '') };
 
+	$effect(() => {
+		void settings.get('docsRev');
+		untrack(() => con.loadDocs());
+	});
+
 	// The URL drives the git view. A repo given in the link Glaring was opened with gets a section;
 	// looking at a repo later (e.g. a click in the folders view) leaves the sidebar as it is.
 	let opened = false;
@@ -97,6 +106,7 @@
 			if (g && g !== con.gitRepo) {
 				if (!opened) con.addSection(g);
 				con.filesDir = '';
+				con.folderView = '';
 			}
 			con.gitRepo = g;
 			opened = true;
@@ -111,7 +121,10 @@
 	});
 	const keys = $derived(groups.map((g) => g.key));
 	const allCol = $derived(keys.length > 0 && keys.every((k) => con.collapsed.has(k)));
-	const view = $derived(sidePage === 'settings' ? 'settings' : con.gitRepo ? 'git' : con.filesDir ? 'files' : !con.cur ? 'empty' : con.cur.ask && con.askOpen === con.cur.ask.id ? 'ask' : subagents.open?.tab === con.cur.id ? 'sub' : 'term');
+	const views = $derived(folderViews());
+	const folderView = $derived(views.find((v) => v.id === con.folderView));
+	const doc = $derived(con.docs.find((d) => d.id === con.docOpen));
+	const view = $derived(sidePage === 'settings' ? 'settings' : con.gitRepo ? 'git' : con.filesDir ? 'files' : doc ? 'doc' : !con.cur ? 'empty' : folderView ? 'folder' : con.cur.ask && con.askOpen === con.cur.ask.id ? 'ask' : subagents.open?.tab === con.cur.id ? 'sub' : 'term');
 	// Codex runs Glaring's hooks only once they are trusted: said in its tab until one has reported.
 	const codexHint = $derived(
 		view === 'term' &&
@@ -339,7 +352,7 @@
 	<div class="w-1 flex-none cursor-col-resize transition-colors hover:bg-blue/70 {dragging ? 'bg-blue' : ''}" title={t.drag_resize()} role="separator" aria-orientation="vertical" onmousedown={startResize} ondblclick={() => (sideW = '')} data-split></div>
 
 	<main class="flex min-w-0 flex-1 flex-col bg-background" data-main={view}>
-		<header class="flex flex-none items-center gap-2 border-b border-line bg-background px-3 py-1.5 {view === 'term' || view === 'files' || view === 'git' ? '' : 'hidden'}">
+		<header class="flex flex-none items-center gap-2 border-b border-line bg-background px-3 py-1.5 {view === 'term' || view === 'files' || view === 'git' || view === 'folder' ? '' : 'hidden'}">
 			{#if con.cur}
 				<div class="flex min-w-0 items-center gap-2">
 					<AgentIcon kind={con.cur.kind} size={16} plain />
@@ -361,6 +374,9 @@
 				{#if con.cur}
 					<button class="{pbtn} {view === 'files' ? pbtnOn : ''}" aria-pressed={view === 'files'} onclick={showFiles} data-show-files><FileIcon class="size-3.5" />{t.panel_files()}</button>
 					<button class="{pbtn} {view === 'git' ? pbtnOn : ''}" aria-pressed={view === 'git'} onclick={showChanges} data-show-changes><GitCompare class="size-3.5" />{t.panel_changes()}</button>
+					{#each views as v (v.id)}
+						<button class="{pbtn} {folderView?.id === v.id && view === 'folder' ? pbtnOn : ''}" aria-pressed={folderView?.id === v.id && view === 'folder'} onclick={() => (folderView?.id === v.id && view === 'folder' ? (con.folderView = '') : con.showFolderView(v.id))} data-show-view={v.name}><AppWindow class="size-3.5" />{v.name}</button>
+					{/each}
 					<button class={pbtn} title={t.open_in_explorer()} aria-label={t.open_in_explorer()} onclick={() => con.cur && revealPath(con.cur.dir)} data-desktop data-reveal><FolderOpen class="size-3.5" /></button>
 				{/if}
 			</div>
@@ -391,6 +407,14 @@
 			{#key con.cur.id}
 				<AskView tab={con.cur} />
 			{/key}
+		{/if}
+		{#if view === 'doc' && doc}
+			{#key doc.id}
+				<DocView {doc} />
+			{/key}
+		{/if}
+		{#if view === 'folder' && folderView && con.cur}
+			<div class="min-h-0 flex-1"><FolderView view={folderView} folder={con.cur.dir} onclose={() => (con.folderView = '')} /></div>
 		{/if}
 		{#if view === 'sub' && subagents.open}
 			{#key subagents.open.tab + subagents.open.agent}

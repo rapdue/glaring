@@ -11,6 +11,7 @@
 	import { at, menu } from './menu.svelte.js';
 	import InlineEdit from './InlineEdit.svelte';
 	import TabCard from './TabCard.svelte';
+	import DocList from './DocList.svelte';
 	import SubagentList from './SubagentList.svelte';
 
 	let { g }: { g: Group } = $props();
@@ -72,4 +73,5 @@
 			{#each g.list as tab (tab.id)}<TabCard {tab} /><SubagentList {tab} />{/each}
 		</div>
 	{/if}
+	{#if !col}<DocList section={g.key} />{/if}
 </div>

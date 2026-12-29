@@ -20,9 +20,10 @@ const findGitBash = (exists = fs.existsSync) => GIT_BASH_PATHS.find(p => exists(
 const SAFE_ID = /^[A-Za-z0-9._-]+$/;
 const resumeArgs = (resume, resumeFlag, continueFlag) =>
   resume === '__last__' ? ` ${continueFlag}` : (resume && SAFE_ID.test(resume) ? ` ${resumeFlag} ${resume}` : '');
-// Glaring's MCP server (questions on a page, mcp.js), for this run of the CLI only: its configuration
-// is not touched. file: the --mcp-config file. Showing questions needs no permission prompt.
-const glaringMcp = file => ['--mcp-config', file, '--allowedTools', 'mcp__glaring__ask_user'];
+// Glaring's MCP server (questions and pages, mcp.js), for this run of the CLI only: its configuration
+// is not touched. file: the --mcp-config file. Showing something to the user needs no permission prompt.
+// The tools are arguments of their own: PowerShell would read a comma as a list.
+const glaringMcp = file => ['--mcp-config', file, '--allowedTools', 'mcp__glaring__ask_user', 'mcp__glaring__show_page'];
 // yoloFlag: runs the CLI without permission prompts; only where a CLI has one here is `yolo` honoured.
 const cliShell = (id, name, icon, cmd, resumeFlag = '--resume', continueFlag = '--continue', yoloFlag = '', always = '', glaringTools = false) => ({
   id, name, icon, probe: cmd,
@@ -405,6 +406,14 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     return { done, cancel: () => { if (s.ask === own) settle(s, { status: 'closed' }); } };
   }
 
+  // Tells the windows of a tab that its AI CLI saved a page (doc: its id), to show it at once.
+  function show(id, doc) {
+    const s = id && sessions.get(id);
+    if (!s) return false;
+    for (const l of s.listeners) if (l.page) l.page(doc);
+    return true;
+  }
+
   function settle(s, result) {
     const open = s.ask;
     if (!open) return;
@@ -433,7 +442,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
   // attaches to it, so the size and the flow control stay the windows'.
   function peek(id) {
     const s = sessions.get(id);
-    return s ? { state: s.state || '', asking: !!s.ask, since: s.since || 0 } : null;
+    return s ? { state: s.state || '', asking: !!s.ask, since: s.since || 0, dir: s.dir } : null;
   }
 
   // The session's screen as a headless terminal, made on the first look and kept up to date from then
@@ -456,7 +465,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     return true;
   }
 
-  return { attach, kill, setState, follow, converse, ask, peek, mirror, write, has: id => sessions.has(id) };
+  return { attach, kill, setState, follow, converse, ask, show, peek, mirror, write, has: id => sessions.has(id) };
 }
 
 module.exports = { createPtySessions, resolveShell, listShells, findGitBash, loginShell, winPowerShell };

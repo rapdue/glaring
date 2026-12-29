@@ -207,6 +207,14 @@ const api = {
     catch (e) { return { error: e.code === 'EADDRINUSE' ? `Port ${p.port} is already in use` : e.message, ...browserState() }; }
   },
   savetabs(p) { return getStore().saveTabs(p); },
+  // The pages of the sections (show_page): the list, one page, and deleting.
+  docs() { return { docs: getStore().docs() }; },
+  doc(q) { return getStore().doc(Number(q.id) || 0) || {}; },
+  docdelete(p) {
+    getStore().removeDocs((Array.isArray(p.ids) ? p.ids : []).filter(Number.isInteger));
+    docsChanged();
+    return {};
+  },
   // The paired servers (remote-link.js).
   remote(q) { return remoteLink.status(q.refresh === '1'); },
   // pair (with the server's url), cancel, forget and update (a server by its id, to this version).
@@ -934,7 +942,7 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
@@ -1009,7 +1017,19 @@ const tunnel = createTunnel({
   },
 });
 process.on('exit', () => tunnel.stop());
-const mcp = createMcp({ ask: ptySessions.ask, version: VERSION });
+// Windows notice through the settings they read every few seconds that the pages changed.
+const docsChanged = () => getStore().saveSettings({ set: { docsRev: String(Date.now()) } });
+// A page belongs to the section of the tab that showed it: its folder, as the windows saved it.
+function showPage(id, { title, html }) {
+  const session = ptySessions.peek(id);
+  if (!session) return false;
+  let tab;
+  try { tab = JSON.parse(getStore().getSettings().settings['consoleTabs@' + SERVER_ID] || '[]').find(t => t.id === id); } catch {}
+  const doc = getStore().putDoc({ dir: tab?.moved || tab?.cwd || session.dir, title, html });
+  docsChanged();
+  return ptySessions.show(id, doc);
+}
+const mcp = createMcp({ ask: ptySessions.ask, show: showPage, version: VERSION });
 function writeMcpConfig() {
   try {
     const file = path.join(dataDir(), 'mcp.json');
@@ -1077,6 +1097,7 @@ wss.on('connection', (ws, req) => {
     state: (state, replay, cli, status) => send({ type: 'state', state, replay, cli, status }),
     folder: ({ dir, create }) => send({ type: 'folder', dir, create }),
     questions: (ask, replay, status) => send({ type: 'questions', ask, replay, status }),
+    page: doc => send({ type: 'page', doc }),
     conversation: (conversation, cli) => send({ type: 'conversation', conversation, cli }),
   });
 

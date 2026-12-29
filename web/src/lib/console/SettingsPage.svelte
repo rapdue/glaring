@@ -19,6 +19,7 @@
 	import ThemePicker from './ThemePicker.svelte';
 	import { guide } from './guide.svelte.js';
 	import { embedded } from './remote.svelte.js';
+	import FolderViews from './FolderViews.svelte';
 	import PhoneAccess from './PhoneAccess.svelte';
 	import TunnelAccess from './TunnelAccess.svelte';
 	import LinkedServer from './LinkedServer.svelte';
@@ -225,6 +226,8 @@
 							{/if}
 						</div>
 					</section>
+
+					<FolderViews />
 
 					<section>
 						<div class={head}>{t.git()}</div>
