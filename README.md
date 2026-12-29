@@ -66,7 +66,7 @@ browser tab, and comes back after a restart.
   through `--mcp-config`; its configuration is not changed.
 - **Pages from the agent.** Tell Claude Code to *show it in Glaring*: a report, table or diagram it
   builds shows as a page. The page has no network access; a button on it can put text into the input
-  line, which you send yourself. Pages are saved under their section, survive restarts and are deleted
+  line, which you send yourself. A page can show picture files of the computer, such as screenshots. Pages are saved under their section, survive restarts and are deleted
   only when you delete them or close the section, which asks first. Only for Claude Code tabs opened
   by Glaring.
 - **Folder views.** *Settings → General* adds web pages of your own (a board, a dashboard, a dev
