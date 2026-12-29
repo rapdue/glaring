@@ -1,5 +1,5 @@
 // Phone access: a second listener for the local network, off unless switched on in the settings.
-// It can only list the open tabs, read them and type into them, and only for a paired phone:
+// It can only list the open tabs, read them, type into them and attach images, for a paired phone:
 // the phone enters a short code shown on the computer and gets a token of its own.
 // On the computer it is plain http: meant for a network you trust, not for the internet.
 // On a remote server (GLARING_PUBLIC_URL) there is no listener of its own: the server hands the paths
@@ -21,6 +21,8 @@ const DAY = 24 * 3600 * 1000;
 const DEVICE_IDLE = 30 * DAY; // like a login of the remote server
 const MAX_DEVICES = 10;
 const MAX_TEXT = 20000;
+const MAX_IMAGES = 4;
+const MAX_UPLOAD = 12e6; // characters of a request with images; the page scales them down before
 const PAGE = path.join(__dirname, 'mobile', 'index.html');
 
 const hash = token => crypto.createHash('sha256').update(String(token)).digest('hex');
@@ -47,7 +49,7 @@ function hostOk(header, names) {
  * tabs(): the saved tabs. sessions: pty-sessions.js (peek, mirror, write).
  * remote: the public address of a remote server ('' on a computer).
  */
-function createMobile({ file, tabs, sessions, now = Date.now, host = '0.0.0.0', remote = '' }) {
+function createMobile({ file, tabs, sessions, now = Date.now, host = '0.0.0.0', remote = '', tmp = os.tmpdir() }) {
   let server = null, error = '', pairing = null, changing = Promise.resolve();
   const sockets = new Set();
 
@@ -154,23 +156,44 @@ function createMobile({ file, tabs, sessions, now = Date.now, host = '0.0.0.0', 
     });
   }
 
-  async function body(req) {
+  async function body(req, max = MAX_TEXT * 2) {
     let text = '';
     req.setEncoding('utf8');
-    for await (const ch of req) if ((text += ch).length > MAX_TEXT * 2) throw new Error('Request too large');
+    for await (const ch of req) if ((text += ch).length > max) throw new Error('Request too large');
     return JSON.parse(text || '{}') || {};
   }
 
+  // Data URLs as {ext, bytes}, or null when one of them is not an image.
+  function imagesOf(list) {
+    if (list === undefined) return [];
+    if (!Array.isArray(list) || list.length > MAX_IMAGES) return null;
+    const images = list.map(url => {
+      const m = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof url === 'string' ? url : '');
+      return m && { ext: m[1] === 'jpeg' ? 'jpg' : m[1], bytes: Buffer.from(m[2], 'base64') };
+    });
+    return images.every(Boolean) ? images : null;
+  }
+
   // The text goes in as a paste, Enter a moment later: AI CLIs take an Enter that arrives with the
-  // text as a new line of the prompt.
-  async function type(id, text) {
+  // text as a new line of the prompt. An image goes in like one pasted on the computer: saved as a
+  // file, its path pasted on its own, so the CLI takes it as an attachment.
+  async function type(id, text, images = []) {
     const mirror = sessions.mirror(id);
     if (!mirror) return false;
     await mirror.read(); // the modes of everything received so far
-    const clean = String(text).replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').slice(0, MAX_TEXT);
-    if (!clean) return false;
-    sessions.write(id, mirror.bracketedPaste ? `\x1b[200~${clean}\x1b[201~` : clean.replace(/\n/g, '\r'));
-    await new Promise(r => setTimeout(r, 200));
+    const clean = String(text ?? '').replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').slice(0, MAX_TEXT);
+    if (!clean && !images.length) return false;
+    const paste = async (value, ms) => {
+      sessions.write(id, mirror.bracketedPaste ? `\x1b[200~${value}\x1b[201~` : value.replace(/\n/g, '\r'));
+      await new Promise(r => setTimeout(r, ms));
+    };
+    for (const { ext, bytes } of images) {
+      const file = path.join(tmp, `gv-paste-${now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`);
+      fs.writeFileSync(file, bytes, { mode: 0o600 });
+      // Longer: the CLI reads the file before it takes the next input.
+      await paste((file.includes(' ') ? `"${file}"` : file) + ' ', 500);
+    }
+    if (clean) await paste(clean, 200);
     return sessions.write(id, '\r');
   }
 
@@ -192,13 +215,16 @@ function createMobile({ file, tabs, sessions, now = Date.now, host = '0.0.0.0', 
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'" });
       return res.end(fs.readFileSync(PAGE));
     }
+    const pairingRequest = req.method === 'POST' && route === '/pair';
+    // Checked before the body is read: only a paired phone may send a large one.
+    const paired = !pairingRequest && known(req);
     let data = {};
-    if (req.method === 'POST') { try { data = await body(req); } catch { return reply(400, { error: 'bad request' }); } }
-    if (req.method === 'POST' && route === '/pair') {
+    if (req.method === 'POST') { try { data = await body(req, paired && route === '/send' ? MAX_UPLOAD : undefined); } catch { return reply(400, { error: 'bad request' }); } }
+    if (pairingRequest) {
       const token = pair(data.code);
       return token ? reply(200, { token }) : reply(403, { error: 'wrong or expired code' });
     }
-    if (!known(req)) return reply(401, { error: 'not paired' });
+    if (!paired) return reply(401, { error: 'not paired' });
     if (req.method === 'GET' && route === '/tabs') return reply(200, { host: os.hostname(), now: now(), tabs: tabList() });
     // Only tabs that are listed: nothing else can be reached by its id.
     const id = req.method === 'GET' ? url.searchParams.get('id') : String(data.id || '');
@@ -210,7 +236,9 @@ function createMobile({ file, tabs, sessions, now = Date.now, host = '0.0.0.0', 
       return reply(200, { running: true, ...await mirror.read() });
     }
     if (req.method === 'POST' && route === '/send') {
-      return await type(id, data.text) ? reply(200, { ok: true }) : reply(409, { error: 'not sent: the tab is not running' });
+      const images = imagesOf(data.images);
+      if (!images) return reply(400, { error: 'not an image, or too many' });
+      return await type(id, data.text, images) ? reply(200, { ok: true }) : reply(409, { error: 'not sent: the tab is not running' });
     }
     if (req.method === 'POST' && route === '/key') {
       let key = Object.hasOwn(KEYS, data.key) ? KEYS[data.key] : '';

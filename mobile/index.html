@@ -93,6 +93,13 @@
   .sheet .group { background: var(--raised); flex: none; }
   textarea, #code { width: 100%; padding: 14px; border-radius: 16px; background: var(--bg); outline: 0; }
   textarea { resize: none; min-height: 110px; max-height: 40vh; }
+  #shots { display: flex; flex-wrap: wrap; gap: 8px; }
+  #shots:empty { display: none; }
+  #shots button { position: relative; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; }
+  #shots canvas { width: 100%; height: 100%; object-fit: cover; }
+  #shots span { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: #000b; line-height: 20px; }
+  .actions { display: flex; gap: 10px; }
+  .actions .round { width: 52px; height: 52px; }
   #pair form { display: flex; flex-direction: column; gap: 14px; padding: 0 20px; }
   #code { font-size: 28px; text-align: center; letter-spacing: .3em; }
 </style>
@@ -106,6 +113,7 @@
   <symbol id="i-grid" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
   <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></symbol>
   <symbol id="i-compose" viewBox="0 0 24 24"><path d="M11 5H6.500A2.500 2.500 0 0 0 4 7.500v10A2.500 2.500 0 0 0 6.500 20h10a2.500 2.500 0 0 0 2.500-2.500V13M17.500 4.500a1.800 1.800 0 0 1 2.500 2.500l-8 8-3.500 1 1-3.500z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.500"/><circle cx="8.500" cy="10" r="1.500"/><path d="m4 17 5-4 3 2.500 4-4 4 4"/></symbol>
 </svg>
 
 <section id="pair" hidden>
@@ -162,8 +170,13 @@
 <div class="shade" id="compose" hidden>
   <form class="sheet">
     <textarea id="text" placeholder="Neuer Auftrag …"></textarea>
+    <div id="shots"></div>
     <span class="err" id="sendErr"></span>
-    <button class="wide primary" id="go">Senden</button>
+    <div class="actions">
+      <button type="button" class="round" id="attach" aria-label="Bild anhängen"><svg><use href="#i-image"/></svg></button>
+      <button class="wide primary" id="go">Senden</button>
+    </div>
+    <input id="files" type="file" accept="image/*" multiple hidden>
   </form>
 </div>
 
@@ -190,18 +203,19 @@ let token = localStorage.token || '';
 let tabs = [], host = '', skew = 0;      // skew: server time minus the phone's
 let rev = 0, shown = '', timer = 0, polls = 0;
 let seen = {};                           // tab id -> "since" of the state last looked at
+const attached = new Map();             // tab id -> [canvas] of the images to send with the prompt
 try { seen = JSON.parse(localStorage.seen || '{}'); } catch {}
 
 const hashNow = () => location.hash.slice(1);
 const current = () => (hashNow() === 'spaces' ? '' : hashNow()); // the open tab
 const tabById = id => tabs.find(t => t.id === id);
 
-async function call(path, body) {
+async function call(path, body, timeout = 8000) {
   const r = await fetch(path, {
     method: body ? 'POST' : 'GET',
     headers: token ? { authorization: 'Bearer ' + token } : {},
     body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(timeout),
   });
   if (r.status === 401) { token = ''; localStorage.removeItem('token'); route(); }
   const j = await r.json().catch(() => ({}));
@@ -394,6 +408,7 @@ function route() {
     $('out').textContent = '';
     $('viewErr').textContent = $('sendErr').textContent = '';
     $('text').value = sessionStorage['draft:' + id] || '';
+    drawShots();
     resetKeyboard();
   }
   show(id ? 'view' : 'home');
@@ -479,16 +494,66 @@ for (const s of document.querySelectorAll('.shade')) s.onclick = e => { if (e.ta
 
 $('composeButton').onclick = () => { $('compose').hidden = false; $('text').focus(); };
 $('text').oninput = () => { sessionStorage['draft:' + current()] = $('text').value; };
+// Images: scaled down here (a photo has many megabytes), shown as their canvas.
+const MAX_IMAGES = 4, MAX_SIDE = 2000;
+function drawShots() {
+  const list = attached.get(current()) || [];
+  $('shots').replaceChildren(...list.map((canvas, i) => {
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Bild entfernen');
+    b.append(canvas, el('span', '', '✕'));
+    b.onclick = () => { list.splice(i, 1); drawShots(); };
+    return b;
+  }));
+}
+
+async function shrink(file) {
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(image.width, image.height));
+  const canvas = el('canvas');
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff'; // JPEG has no transparency
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  return canvas;
+}
+
+// An app from before it could choose files would do nothing on a tap: say so.
+const oldApp = /(Hearth|Glaring)App/.test(navigator.userAgent) && !/GlaringFiles/.test(navigator.userAgent);
+$('attach').onclick = () => {
+  if (oldApp) $('sendErr').textContent = 'Für Bilder braucht es die neue Version der App (APK neu installieren).';
+  else $('files').click();
+};
+$('files').onchange = async () => {
+  const id = current(), files = [...$('files').files];
+  $('files').value = '';
+  $('sendErr').textContent = '';
+  const list = attached.get(id) || [];
+  attached.set(id, list);
+  for (const file of files) {
+    if (list.length >= MAX_IMAGES) { $('sendErr').textContent = `Höchstens ${MAX_IMAGES} Bilder auf einmal.`; break; }
+    try { list.push(await shrink(file)); } catch { $('sendErr').textContent = 'Dieses Bild lässt sich nicht lesen.'; }
+  }
+  drawShots();
+};
+
 $('compose').querySelector('form').onsubmit = async e => {
   e.preventDefault();
   const id = current(), text = $('text').value;
-  if (!text.trim()) return;
+  const list = attached.get(id) || [];
+  if (!text.trim() && !list.length) return;
   $('go').disabled = true;
   $('sendErr').textContent = '';
   try {
-    await call('send', { id, text });
+    const images = list.map(c => c.toDataURL('image/jpeg', .9));
+    await call('send', { id, text, images }, images.length ? 60000 : undefined);
     sessionStorage.removeItem('draft:' + id);
-    if (current() === id) { $('text').value = ''; $('compose').hidden = true; $('screen').scrollTop = $('screen').scrollHeight; }
+    attached.delete(id);
+    if (current() === id) { $('text').value = ''; drawShots(); $('compose').hidden = true; $('screen').scrollTop = $('screen').scrollHeight; }
   } catch (err) {
     $('sendErr').textContent = problem(err);
   }
@@ -546,7 +611,8 @@ if (/GlaringApp/.test(navigator.userAgent)) {
 }
 $('back').onclick = () => history.length > 1 ? history.back() : (location.hash = '');
 addEventListener('hashchange', route);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) route(); });
+// Only reads again: what is open stays open, e.g. the prompt while the app's file chooser is up.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 route();
 </script>
 </body>
