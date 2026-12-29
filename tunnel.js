@@ -12,9 +12,9 @@ const DEFAULT_PORT = 4457;
 const RESTART_AFTER = 10000;
 const HOSTNAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 
-/** cloudflared: HEARTH_CLOUDFLARED, its install folder on Windows, else the PATH. '' when missing. */
+/** cloudflared: GLARING_CLOUDFLARED, its install folder on Windows, else the PATH. '' when missing. */
 function findCloudflared({ env = process.env, platform = process.platform, exists = fs.existsSync } = {}) {
-  if (env.HEARTH_CLOUDFLARED) return exists(env.HEARTH_CLOUDFLARED) ? env.HEARTH_CLOUDFLARED : '';
+  if (env.GLARING_CLOUDFLARED) return exists(env.GLARING_CLOUDFLARED) ? env.GLARING_CLOUDFLARED : '';
   const win = platform === 'win32', name = win ? 'cloudflared.exe' : 'cloudflared', p = win ? path.win32 : path.posix;
   const dirs = String(env.PATH || env.Path || '').split(win ? ';' : ':').filter(Boolean);
   if (win) for (const root of [env['ProgramFiles(x86)'], env.ProgramFiles]) if (root) dirs.push(p.join(root, 'cloudflared'));

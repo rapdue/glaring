@@ -16,6 +16,6 @@ COPY *.js ./
 COPY mobile ./mobile
 COPY --from=web /web/build ./web/build
 EXPOSE 4455
-ENV HOST=0.0.0.0 PORT=4455 HEARTH_DATA=/data
+ENV HOST=0.0.0.0 PORT=4455 GLARING_DATA=/data
 VOLUME /data
 CMD ["node", "server.js"]

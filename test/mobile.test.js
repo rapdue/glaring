@@ -101,7 +101,7 @@ test('switched off, nothing listens', async t => {
 test('a remote server: no listener of its own, under /m/, off until switched on', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hearth-mobile-'));
   let time = 1000;
-  const mobile = createMobile({ file: path.join(dir, 'mobile.json'), tabs: () => [], sessions: {}, remote: 'https://hearth.example', now: () => time });
+  const mobile = createMobile({ file: path.join(dir, 'mobile.json'), tabs: () => [], sessions: {}, remote: 'https://glaring.example', now: () => time });
   const srv = http.createServer((req, res) => mobile.handle(req, res));
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   t.after(() => { srv.close(); srv.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); });
@@ -110,7 +110,7 @@ test('a remote server: no listener of its own, under /m/, off until switched on'
   assert.equal(mobile.startPairing().code, '');
 
   await mobile.set(true);
-  assert.deepEqual(mobile.status().addresses, ['https://hearth.example']);
+  assert.deepEqual(mobile.status().addresses, ['https://glaring.example']);
   assert.equal((await fetch(base + '/m/')).status, 200);
   assert.equal((await fetch(base + '/m', { redirect: 'manual' })).headers.get('location'), '/m/');
   const { token } = await (await fetch(base + '/m/pair', { method: 'POST', body: JSON.stringify({ code: mobile.startPairing().code }) })).json();

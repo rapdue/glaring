@@ -3,14 +3,35 @@ const assert = require('node:assert/strict');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { openStore, dataDir, localDay } = require('../store');
+const { openStore, dataDir, adoptHearthData, localDay } = require('../store');
 
-test('dataDir follows the platform convention and HEARTH_DATA overrides it', () => {
-  assert.equal(dataDir({ APPDATA: 'C:\\Users\\u\\AppData\\Roaming' }, 'win32', 'C:\\Users\\u'), path.join('C:\\Users\\u\\AppData\\Roaming', 'hearth'));
-  assert.equal(dataDir({}, 'linux', '/home/u'), path.join('/home/u', '.config', 'hearth'));
-  assert.equal(dataDir({ XDG_CONFIG_HOME: '/x' }, 'linux', '/home/u'), path.join('/x', 'hearth'));
-  assert.equal(dataDir({}, 'darwin', '/Users/u'), path.join('/Users/u', 'Library', 'Application Support', 'hearth'));
-  assert.equal(dataDir({ HEARTH_DATA: '/data', APPDATA: 'C:\\a' }, 'win32', 'C:\\u'), '/data');
+test('dataDir follows the platform convention and GLARING_DATA overrides it', () => {
+  assert.equal(dataDir({ APPDATA: 'C:\\Users\\u\\AppData\\Roaming' }, 'win32', 'C:\\Users\\u'), path.join('C:\\Users\\u\\AppData\\Roaming', 'glaring'));
+  assert.equal(dataDir({}, 'linux', '/home/u'), path.join('/home/u', '.config', 'glaring'));
+  assert.equal(dataDir({ XDG_CONFIG_HOME: '/x' }, 'linux', '/home/u'), path.join('/x', 'glaring'));
+  assert.equal(dataDir({}, 'darwin', '/Users/u'), path.join('/Users/u', 'Library', 'Application Support', 'glaring'));
+  assert.equal(dataDir({ GLARING_DATA: '/data', APPDATA: 'C:\\a' }, 'win32', 'C:\\u'), '/data');
+});
+
+test('what Hearth kept is taken over once, and stays where it was', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'glaring-adopt-'));
+  const env = { APPDATA: root, XDG_CONFIG_HOME: root }, old = path.join(root, 'hearth');
+  assert.equal(adoptHearthData(env, 'linux', root), false, 'nothing to take over');
+  const before = openStore(path.join(old, 'hearth.db'));
+  before.saveSettings({ init: true, set: { lang: 'de' } });
+  fs.writeFileSync(path.join(old, 'tunnel.json'), '{"hostname":"pc.example.ch"}');
+  assert.equal(adoptHearthData(env, 'linux', root), true);
+  const to = path.join(root, 'glaring');
+  assert.equal(openStore(path.join(to, 'glaring.db')).getSettings().settings.lang, 'de');
+  assert.ok(fs.existsSync(path.join(to, 'tunnel.json')) && fs.existsSync(path.join(old, 'hearth.db')));
+  assert.equal(adoptHearthData(env, 'linux', root), false, 'only once');
+});
+
+test('a data folder that was given keeps its place; only the database gets the new name', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'glaring-adopt-'));
+  openStore(path.join(dir, 'hearth.db')).saveSettings({ init: true, set: { lang: 'de' } });
+  assert.equal(adoptHearthData({ HEARTH_DATA: dir }), true);
+  assert.equal(openStore(path.join(dir, 'glaring.db')).getSettings().settings.lang, 'de');
 });
 
 test('settings: set, remove; a first contact only fills what is missing', () => {

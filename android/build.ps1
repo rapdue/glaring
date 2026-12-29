@@ -1,4 +1,4 @@
-# Builds android/build/hearth.apk with the Android SDK's own tools (no Gradle). Needs a JDK
+# Builds android/build/glaring.apk with the Android SDK's own tools (no Gradle). Needs a JDK
 # (JAVA_HOME) and an SDK with build-tools and a platform (-Sdk or ANDROID_HOME).
 # The APK is signed with the debug key of this user (~/.android/debug.keystore): updates install
 # over it only when built with the same key.
@@ -33,7 +33,7 @@ if (!(Test-Path $key)) {
     & "$java\keytool.exe" -genkeypair -keystore $key -storepass android -keypass android -alias androiddebugkey `
         -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
 }
-& "$java\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $key --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --out "$out\hearth.apk" "$out\aligned.apk"
-& "$java\java.exe" -jar "$tools\lib\apksigner.jar" verify "$out\hearth.apk"
+& "$java\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $key --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --out "$out\glaring.apk" "$out\aligned.apk"
+& "$java\java.exe" -jar "$tools\lib\apksigner.jar" verify "$out\glaring.apk"
 Remove-Item "$out\unaligned.apk", "$out\aligned.apk"
-"Built $out\hearth.apk ($version)"
+"Built $out\glaring.apk ($version)"

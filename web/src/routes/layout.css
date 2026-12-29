@@ -3,8 +3,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Hearth is dark only. The shadcn tokens below are mapped to Hearth's colours, and the extra
-   tokens (accent, ok, warn, err, panel, line, field …) are used by Hearth's own components. */
+/* Glaring is dark only. The shadcn tokens below are mapped to Glaring's colours, and the extra
+   tokens (accent, ok, warn, err, panel, line, field …) are used by Glaring's own components. */
 :root {
 	--radius: 0.5rem;
 	--background: #1a1d21;
@@ -57,7 +57,7 @@
 }
 
 @theme {
-	/* Hearth's palette */
+	/* Glaring's palette */
 	--color-link: #4493f8;
 	--color-link-bg: rgba(68, 147, 248, 0.14);
 	--color-link-border: rgba(68, 147, 248, 0.35);

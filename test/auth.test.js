@@ -4,7 +4,7 @@ const { createAuth, publicUrl, SETUP_TTL, SESSION_IDLE } = require('../auth');
 const { openStore } = require('../store');
 const { fakePasskey } = require('./fake-passkey');
 
-const ORIGIN = 'https://hearth.example.ch';
+const ORIGIN = 'https://glaring.example.ch';
 
 function setup(url = ORIGIN) {
   const clock = { t: Date.UTC(2026, 0, 1) };
@@ -27,10 +27,10 @@ async function logIn(auth, key, origin = ORIGIN) {
 }
 
 test('the public URL names origin and passkey domain; plain http only on this machine', () => {
-  assert.deepEqual(publicUrl('https://Hearth.example.ch/'), { origin: ORIGIN, rpID: 'hearth.example.ch', host: 'hearth.example.ch' });
+  assert.deepEqual(publicUrl('https://Glaring.example.ch/'), { origin: ORIGIN, rpID: 'glaring.example.ch', host: 'glaring.example.ch' });
   assert.deepEqual(publicUrl('http://localhost:4460'), { origin: 'http://localhost:4460', rpID: 'localhost', host: 'localhost' });
-  for (const bad of ['http://hearth.example.ch', 'https://1.2.3.4', 'https://[::1]', 'ftp://x.ch', 'hearth.example.ch', 'https://x.ch/sub', ''])
-    assert.throws(() => publicUrl(bad), /HEARTH_PUBLIC_URL/, bad);
+  for (const bad of ['http://glaring.example.ch', 'https://1.2.3.4', 'https://[::1]', 'ftp://x.ch', 'glaring.example.ch', 'https://x.ch/sub', ''])
+    assert.throws(() => publicUrl(bad), /GLARING_PUBLIC_URL/, bad);
 });
 
 test('a setup link registers a passkey once and logs in', async () => {
@@ -41,7 +41,7 @@ test('a setup link registers a passkey once and logs in', async () => {
 
   const key = fakePasskey();
   const { ceremony, options } = await auth.registrationOptions({ setup: link.token });
-  assert.equal(options.rp.id, 'hearth.example.ch');
+  assert.equal(options.rp.id, 'glaring.example.ch');
   assert.equal(options.authenticatorSelection.userVerification, 'required');
   // No ML-DSA: Proton Pass creates such a passkey but cannot log in with it.
   assert.deepEqual(options.pubKeyCredParams.map(p => p.alg), [-7, -257]);

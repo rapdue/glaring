@@ -79,7 +79,7 @@
 	const behind = () => (sidePage === 'settings' ? '' : sidePage);
 	con.nav = { git: (repo) => go(behind(), repo), main: () => go(behind(), '') };
 
-	// The URL drives the git view. A repo given in the link Hearth was opened with gets a section;
+	// The URL drives the git view. A repo given in the link Glaring was opened with gets a section;
 	// looking at a repo later (e.g. a click in the folders view) leaves the sidebar as it is.
 	let opened = false;
 	$effect(() => {
@@ -96,14 +96,14 @@
 
 	const groups = $derived(con.groups(query));
 	const unseen = $derived(con.unseen + remote.unseen);
-	// Inside a local Hearth: it shows the dot of this server.
+	// Inside a local Glaring: it shows the dot of this server.
 	$effect(() => {
 		if (embedded) tellParent({ hearth: 'state', unseen: con.unseen, working: con.tabs.some((t) => t.working), needs: con.tabs.some((t) => t.needsYou) });
 	});
 	const keys = $derived(groups.map((g) => g.key));
 	const allCol = $derived(keys.length > 0 && keys.every((k) => con.collapsed.has(k)));
 	const view = $derived(sidePage === 'settings' ? 'settings' : con.gitRepo ? 'git' : con.filesDir ? 'files' : !con.cur ? 'empty' : con.cur.ask && con.askOpen === con.cur.ask.id ? 'ask' : subagents.open?.tab === con.cur.id ? 'sub' : 'term');
-	// Codex runs Hearth's hooks only once they are trusted: said in its tab until one has reported.
+	// Codex runs Glaring's hooks only once they are trusted: said in its tab until one has reported.
 	const codexHint = $derived(
 		view === 'term' &&
 			con.cur?.kind === 'codex' &&
@@ -248,13 +248,13 @@
 
 <svelte:window onfocus={onFocus} onkeydowncapture={onKey} />
 <svelte:document onpastecapture={onPaste} />
-<svelte:head><title>{unseen ? `(${unseen}) ` : ''}{soloName ? soloName + ' – Hearth' : 'Hearth'}</title></svelte:head>
+<svelte:head><title>{unseen ? `(${unseen}) ` : ''}{soloName ? soloName + ' – Glaring' : 'Glaring'}</title></svelte:head>
 
 <div class="flex h-full {dragging ? 'cursor-col-resize select-none' : ''}">
 	<aside class="flex w-[270px] min-w-[190px] flex-none flex-col border-r border-line bg-panel" style:width={sideW || undefined} data-side>
 		<div class="flex flex-none items-center gap-0.5 border-b border-line/80 px-2.5 pt-2.5 pb-2">
-			<button class="group mr-auto flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13.5px] font-semibold tracking-tight text-foreground transition-colors hover:bg-hover/80" title="Hearth" onclick={() => (logoOpen = true)}>
-				<img src="/favicon.svg" alt="" class="size-[18px] drop-shadow-[0_0_6px_rgba(249,115,22,0.35)] transition-transform group-hover:scale-105" />Hearth{#if settings.env.version}<span class="rounded bg-field px-1 py-px font-mono text-[10px] font-normal text-dim-2">v{settings.env.version}</span>{/if}
+			<button class="group mr-auto flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13.5px] font-semibold tracking-tight text-foreground transition-colors hover:bg-hover/80" title="Glaring" onclick={() => (logoOpen = true)}>
+				<img src="/favicon.svg" alt="" class="size-[18px] drop-shadow-[0_0_6px_rgba(245,178,31,0.35)] transition-transform group-hover:scale-105" />Glaring{#if settings.env.version}<span class="rounded bg-field px-1 py-px font-mono text-[10px] font-normal text-dim-2">v{settings.env.version}</span>{/if}
 			</button>
 			<button class="{tib} {sidePage === 'folders' ? tibOn : ''}" title={t.folders()} onclick={() => toggle('folders')} data-nav="folders"><FolderIcon class="size-4" /></button>
 			{#if !solo}<a class={tib} href="/analytics" title={t.analytics_tip()} data-nav="analytics"><ChartBar class="size-4" /></a>{/if}
@@ -269,7 +269,7 @@
 			>
 		</div>
 		{#if con.appUpdate?.ready}
-			<!-- downloaded: one click installs it and starts Hearth again -->
+			<!-- downloaded: one click installs it and starts Glaring again -->
 			<button
 				class="mx-2.5 mt-2 flex flex-none items-center gap-2 rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1.5 text-left text-[12px] text-warn transition-colors hover:bg-warn/20"
 				title={t.hearth_ready({ version: con.appUpdate.ready })}
@@ -406,7 +406,7 @@
 
 {#if logoOpen}
 	<button class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/75 text-[40px] font-semibold tracking-tight text-foreground backdrop-blur-md" onclick={() => (logoOpen = false)} data-logo>
-		<img src="/favicon.svg" alt="" class="size-40 drop-shadow-[0_0_48px_rgba(249,115,22,0.45)]" />Hearth
+		<img src="/favicon.svg" alt="" class="size-40 drop-shadow-[0_0_48px_rgba(245,178,31,0.4)]" />Glaring
 	</button>
 {/if}
 

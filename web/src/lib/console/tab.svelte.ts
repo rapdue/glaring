@@ -91,7 +91,7 @@ const ANSI_OSC = /\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g;
 const PROMPT = /(?:^|\r|\n)(?:PS )?[A-Z]:\\[^\r\n>]*>\s*$/;
 
 // The fallbacks only matter if the shipped font fails to load.
-const FONT = '"Hearth Mono", "Cascadia Mono", Consolas, "Courier New", monospace';
+const FONT = '"Glaring Mono", "Cascadia Mono", Consolas, "Courier New", monospace';
 export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 18, 20];
 
 /** The font picked in the settings, else the shipped one (also when the picked one is not installed). */
@@ -196,7 +196,7 @@ export class Tab {
 		this.fit = new FitAddon();
 		this.term.loadAddon(this.fit);
 		this.term.loadAddon(new WebLinksAddon(linkHandler.activate));
-		// The colours are those of Hearth's theme: a program may ask for the text and background colour
+		// The colours are those of Glaring's theme: a program may ask for the text and background colour
 		// (OSC 10 and 11 with "?"), but not set them, as Copilot's "github" theme does.
 		for (const code of [10, 11]) this.term.parser.registerOscHandler(code, (data) => !data.includes('?'));
 		linkPaths(this.term, () => [this.#folder, this.moved, this.cwd]);
@@ -208,8 +208,8 @@ export class Tab {
 
 	// xterm measures its cells when it opens, maybe before the font has arrived: measure again then.
 	async #measureWithFont() {
-		if (document.fonts.check('13px "Hearth Mono"')) return;
-		await document.fonts.load('13px "Hearth Mono"').catch(() => {});
+		if (document.fonts.check('13px "Glaring Mono"')) return;
+		await document.fonts.load('13px "Glaring Mono"').catch(() => {});
 		if (this.#disposed) return;
 		// Only a changed value makes xterm measure.
 		this.term.options.fontFamily = 'monospace';
@@ -623,7 +623,7 @@ export class Tab {
 			// Only into a running program that takes a paste as one text, and not into its permission prompt.
 			if (this.ws?.readyState !== 1 || this.#atShell || this.#waiting || !this.term.modes.bracketedPasteMode) return false;
 			const text = this.ask!.questions.map((q, i) => `${i + 1}. ${q.title}\nAnswer: ${this.drafts[i]?.trim() || '(left open)'}`).join('\n\n');
-			this.term.paste(plain(`My answers to the questions you asked in Hearth before the restart:\n\n${text}`));
+			this.term.paste(plain(`My answers to the questions you asked in Glaring before the restart:\n\n${text}`));
 			// On its own: together with the paste it would be a line break in it.
 			setTimeout(() => this.send({ type: 'input', data: '\r' }), 300);
 		}

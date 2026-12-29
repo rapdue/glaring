@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Brings a Hearth server to the newest release (or --ref) and restarts it, which ends the running
-# terminals; their AI CLIs resume their session. Run as the user hearth: `hearth update`.
+# Brings a Glaring server to the newest release (or --ref) and restarts it, which ends the running
+# terminals; their AI CLIs resume their session. Run as the service's user: `glaring update`.
 set -euo pipefail
 
 # Read as a whole before it runs: the checkout below replaces this very file.
@@ -20,12 +20,15 @@ main() {
   git rev-parse -q --verify "origin/$ref" >/dev/null && ref=origin/$ref
   git cat-file -e "$ref:server-auth.js" 2>/dev/null || { echo "$ref cannot run as a remote server yet: give a newer one with --ref." >&2; exit 1; }
   git checkout -q --detach "$ref"
-  echo "Hearth $ref: installing"
+  echo "Glaring $ref: installing"
   npm ci --omit=dev --no-audit --no-fund
   npm run web:build --silent
   if [ "$restart" = 1 ]; then
     echo 'Restarting'
-    XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)} systemctl --user restart --no-block hearth
+    # Servers set up before 2.0 keep their service's former name.
+    local service=glaring
+    [ -e "$HOME/.config/systemd/user/glaring.service" ] || service=hearth
+    XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)} systemctl --user restart --no-block "$service"
   fi
 }
 main "$@"

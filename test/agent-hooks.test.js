@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const { syncHooks, wantedHooks, stateOf, conversationOf } = require('../agent-hooks');
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hearth-hooks-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agent-hooks-'));
 const read = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 
 test('events map to states', () => {
@@ -32,12 +32,25 @@ test('hooks are added next to the existing ones and removed again', () => {
   syncHooks(true, opts);
   assert.equal(read(file).hooks.Stop.length, 2);
   assert.equal(read(file).hooks.UserPromptSubmit.length, 1);
-  assert.ok(fs.existsSync(path.join(home, '.copilot', 'hooks', 'hearth.json')));
-  assert.equal(fs.readFileSync(file + '.hearth-bak', 'utf8'), JSON.stringify(mine));
+  assert.ok(fs.existsSync(path.join(home, '.copilot', 'hooks', 'glaring.json')));
+  assert.equal(fs.readFileSync(file + '.glaring-bak', 'utf8'), JSON.stringify(mine));
 
   syncHooks(false, opts);
   assert.deepEqual(read(file), mine);
-  assert.ok(!fs.existsSync(path.join(home, '.copilot', 'hooks', 'hearth.json')));
+  assert.ok(!fs.existsSync(path.join(home, '.copilot', 'hooks', 'glaring.json')));
+});
+
+test('the hooks Hearth added are replaced by those of Glaring', () => {
+  const home = tmp(), scriptDir = tmp();
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.mkdirSync(path.join(home, '.copilot', 'hooks'), { recursive: true });
+  const file = path.join(home, '.claude', 'settings.json'), oldCopilot = path.join(home, '.copilot', 'hooks', 'hearth.json');
+  fs.writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'sh "/x/hearth-hook.sh" claude Stop' }] }] } }));
+  fs.writeFileSync(oldCopilot, '{}');
+  syncHooks(true, { home, scriptDir, env: {} });
+  assert.equal(read(file).hooks.Stop.length, 1);
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('hearth-hook'));
+  assert.ok(!fs.existsSync(oldCopilot));
 });
 
 test('a file that is not JSON is left alone', () => {
@@ -64,7 +77,7 @@ test('a CLI started by the busy one does not take over its tab', () => {
 });
 
 test('answers per CLI: only those are touched; allowed by name, the folder is created', () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hearth-hooks-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-hooks-'));
   fs.mkdirSync(path.join(home, '.copilot'));
   const opts = { scriptDir: path.join(home, 'hooks'), env: {}, home };
   assert.equal(wantedHooks({}), null);
@@ -72,7 +85,7 @@ test('answers per CLI: only those are touched; allowed by name, the folder is cr
   assert.deepEqual(w, { want: { claude: true, codex: false }, create: ['claude'] });
   assert.deepEqual(syncHooks(w.want, { ...opts, create: w.create }), { claude: 'on', codex: 'absent' });
   assert.ok(fs.existsSync(path.join(home, '.claude', 'settings.json')));
-  assert.ok(!fs.existsSync(path.join(home, '.copilot', 'hooks', 'hearth.json')));
+  assert.ok(!fs.existsSync(path.join(home, '.copilot', 'hooks', 'glaring.json')));
   assert.deepEqual(wantedHooks({ agentHooks: '0', agentHooksCli: '{"claude":"1"}' }), { want: false, create: [] });
   assert.deepEqual(wantedHooks({ agentHooks: '1' }), { want: true, create: [] });
 });

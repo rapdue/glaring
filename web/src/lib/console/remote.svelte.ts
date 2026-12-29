@@ -1,4 +1,4 @@
-// The paired Hearth server. In the local window: its state, and whether its page is shown (the
+// The paired Glaring server. In the local window: its state, and whether its page is shown (the
 // server's own UI in a frame, RemoteView.svelte). In that frame: what is told to the window around it.
 
 import { get, post } from '#lib/api.js';
@@ -20,7 +20,7 @@ export type RemoteLink = {
 	update: { state: '' | 'running' | 'done' | 'failed'; log: string };
 };
 
-/** This window is the server's page inside a local Hearth. */
+/** This window is the server's page inside a local Glaring. */
 export const embedded = typeof window !== 'undefined' && window.parent !== window;
 
 /** Messages between the two windows, both ways. */

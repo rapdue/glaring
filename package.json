@@ -1,6 +1,6 @@
 {
-  "name": "hearth",
-  "version": "1.13.1",
+  "name": "glaring",
+  "version": "2.0.0",
   "description": "Run many terminals and AI coding CLIs (Claude Code, Codex, Gemini, OpenCode) side by side, grouped by project, with a git view. Browser or desktop app.",
   "keywords": [
     "terminal",
@@ -50,11 +50,11 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
-  "productName": "Hearth",
+  "productName": "Glaring",
   "build": {
     "appId": "local.hearth.app",
-    "productName": "Hearth",
-    "executableName": "Hearth",
+    "productName": "Glaring",
+    "executableName": "Glaring",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -78,8 +78,8 @@
       ],
       "icon": "electron/icon.png",
       "category": "Development",
-      "executableName": "hearth",
-      "maintainer": "Hearth",
+      "executableName": "glaring",
+      "maintainer": "Glaring",
       "synopsis": "Multi-console with AI CLI sessions and a git view"
     },
     "nsis": {
@@ -87,15 +87,15 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Hearth",
+      "shortcutName": "Glaring",
       "include": "build/installer.nsh",
-      "artifactName": "Hearth-Setup.${ext}"
+      "artifactName": "Glaring-Setup.${ext}"
     },
     "portable": {
-      "artifactName": "Hearth-portable.${ext}"
+      "artifactName": "Glaring-portable.${ext}"
     },
     "appImage": {
-      "artifactName": "Hearth.${ext}"
+      "artifactName": "Glaring.${ext}"
     },
     "files": [
       "electron/**",
@@ -117,7 +117,7 @@
       }
     ],
     "deb": {
-      "artifactName": "hearth_${version}_${arch}.${ext}"
+      "artifactName": "glaring_${version}_${arch}.${ext}"
     }
   },
   "allowScripts": {

@@ -1,7 +1,8 @@
-// Hearth as a desktop app: runs the same server in-process and shows it in a window.
+// Glaring as a desktop app: runs the same server in-process and shows it in a window.
 // The browser way (node server.js, Docker) is unchanged; this file is only used by `npm run app`.
 const { app, BrowserWindow, Tray, Menu, shell, dialog, nativeImage, nativeTheme, session, Notification } = require('electron');
 const path = require('path');
+require('../env.js');
 const crypto = require('crypto');
 const { dataDir } = require('../store.js');
 const { readLock } = require('../instance.js');
@@ -9,21 +10,21 @@ const { readLock } = require('../instance.js');
 const HOST = '127.0.0.1';
 // The app's id: it names the list of open tabs. start.ps1 / node server.js use the
 // same id by default, so the app and the script share their tabs; only one of them runs it.
-const ID = process.env.HEARTH_ID || 'hearth';
+const ID = process.env.GLARING_ID || 'hearth';
 // The app's own server listens on a random port and answers only requests carrying a token that
 // this process sets as a cookie in its window: no fixed port, nothing else can use it.
-// HEARTH_PORT fixes the port instead (the token still applies).
-const OWN_PORT = Number(process.env.HEARTH_PORT) || 0;
+// GLARING_PORT fixes the port instead (the token still applies).
+const OWN_PORT = Number(process.env.GLARING_PORT) || 0;
 const TOKEN = crypto.randomBytes(24).toString('hex');
 const ICON = path.join(__dirname, 'icon.png');
-// --server: no window, only the tray icon; browser access is opened and Hearth opens in the browser.
+// --server: no window, only the tray icon; browser access is opened and Glaring opens in the browser.
 const SERVER_ONLY = process.argv.includes('--server');
 
 let URL = '';          // what the window shows
 let EXTERNAL = false;  // true: the window shows a server this app did not start (start.ps1)
 let BROWSER_URL = '';  // set while browser access is open (or the external server's address)
 let BROWSER_PORT = 4455;
-let hearth = null;     // the in-process server module
+let glaring = null;     // the in-process server module
 let win = null;
 const pageWins = new Map(); // page id -> its own window
 let tray = null;
@@ -33,42 +34,42 @@ let asking = false;
 let LANG = 'en';
 const t = (en, de) => (LANG === 'de' ? de : en);
 
-// HEARTH_USER_DATA: own profile folder (window state, single-instance lock), e.g. to try a
+// GLARING_USER_DATA: own profile folder (window state, single-instance lock), e.g. to try a
 // development build while the installed app is running.
-if (process.env.HEARTH_USER_DATA) app.setPath('userData', process.env.HEARTH_USER_DATA);
+if (process.env.GLARING_USER_DATA) app.setPath('userData', process.env.GLARING_USER_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  // Starting Hearth again brings up the running one: the window, or the browser in --server mode.
+  // Starting Glaring again brings up the running one: the window, or the browser in --server mode.
   app.on('second-instance', (_e, argv) => (argv.includes('--server') || (SERVER_ONLY && !win) ? openInBrowser() : show()));
   app.whenReady().then(boot);
 }
 
 async function boot() {
-  app.setAppUserModelId('Hearth'); // Windows: name and icon of notifications
+  app.setAppUserModelId('Glaring'); // Windows: name and icon of notifications
   nativeTheme.themeSource = 'dark'; // dark scrollbars and dialogs, like the page
   // A script server (start.ps1) with the same id is used instead of starting a second one:
-  // same tabs, same running consoles. HEARTH_STANDALONE=1 always starts the app's own server.
-  const holder = process.env.HEARTH_STANDALONE === '1' ? null : readLock(dataDir(), ID);
+  // same tabs, same running consoles. GLARING_STANDALONE=1 always starts the app's own server.
+  const holder = process.env.GLARING_STANDALONE === '1' ? null : readLock(dataDir(), ID);
   const ext = holder && !holder.app && holder.port ? await findServer(holder.port) : null;
   if (ext) { URL = BROWSER_URL = ext; EXTERNAL = true; }
   else try {
-    hearth = require('../server.js');
-    const port = await hearth.start(OWN_PORT, HOST, { token: TOKEN, id: ID, app: true });
+    glaring = require('../server.js');
+    const port = await glaring.start(OWN_PORT, HOST, { token: TOKEN, id: ID, app: true });
     URL = `http://${HOST}:${port}/`;
     await session.defaultSession.cookies.set({ url: URL, name: 'hearth_t', value: TOKEN, httpOnly: true, sameSite: 'strict' });
-    hearth.onBrowserAccess(st => {
+    glaring.onBrowserAccess(st => {
       BROWSER_PORT = st.port;
       BROWSER_URL = st.open ? `http://${HOST}:${st.open}/` : '';
       updateTray();
     });
-    const st = hearth.browserState();
+    const st = glaring.browserState();
     BROWSER_PORT = st.port;
     // Browser access is off unless switched on in Settings (then it opens at every start);
     // --server always opens it without changing that setting.
     if (st.saved || SERVER_ONLY) await setBrowser(true, { save: !SERVER_ONLY });
   } catch (e) {
-    dialog.showErrorBox('Hearth', e.code === 'EADDRINUSE'
-      ? `Port ${OWN_PORT} is already in use. HEARTH_PORT=<port> picks another one.`
+    dialog.showErrorBox('Glaring', e.code === 'EADDRINUSE'
+      ? `Port ${OWN_PORT} is already in use. GLARING_PORT=<port> picks another one.`
       : String(e && e.message || e));
     app.exit(1);
     return;
@@ -79,7 +80,7 @@ async function boot() {
   if (SERVER_ONLY) { if (BROWSER_URL) shell.openExternal(BROWSER_URL); } else createWindow();
 }
 
-// A Hearth server answers /api/settings with its env; anything else on that port is not ours.
+// A Glaring server answers /api/settings with its env; anything else on that port is not ours.
 async function findServer(port) {
   const url = `http://${HOST}:${port}/`;
   try {
@@ -94,10 +95,10 @@ async function findServer(port) {
 async function setBrowser(on, { save = true } = {}) {
   if (EXTERNAL) return true;
   try {
-    await hearth.setBrowserAccess(on, BROWSER_PORT, { save });
+    await glaring.setBrowserAccess(on, BROWSER_PORT, { save });
     return true;
   } catch (e) {
-    dialog.showMessageBox({ type: 'warning', title: 'Hearth', message: t('Browser access not possible', 'Browser-Zugriff nicht möglich'),
+    dialog.showMessageBox({ type: 'warning', title: 'Glaring', message: t('Browser access not possible', 'Browser-Zugriff nicht möglich'),
       detail: e.code === 'EADDRINUSE'
         ? t(`Port ${BROWSER_PORT} is already in use. Settings lets you pick another port.`, `Port ${BROWSER_PORT} ist schon belegt. In den Settings lässt sich ein anderer Port wählen.`)
         : String(e && e.message || e) });
@@ -112,7 +113,7 @@ async function openInBrowser() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 700, minHeight: 400,
-    title: 'Hearth', icon: ICON, backgroundColor: '#1e1e1e', show: false,
+    title: 'Glaring', icon: ICON, backgroundColor: '#1e1e1e', show: false,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   win.once('ready-to-show', () => { win.show(); win.focus(); });
@@ -121,10 +122,10 @@ function createWindow() {
   wireLinks(win);
 
   // Closing the window: setting appClose (Settings → Closing the window). 'ask' (default) asks,
-  // with "Auswahl merken"; 'quit' quits Hearth, with its own server that ends the consoles too
+  // with "Auswahl merken"; 'quit' quits Glaring, with its own server that ends the consoles too
   // (connected to a script server they keep running there); 'tray' only hides the window (on
   // Linux it minimizes, since GNOME shows no tray icon without an extension). In --server mode
-  // the window is an extra next to the browser: closing it leaves Hearth running in the tray.
+  // the window is an extra next to the browser: closing it leaves Glaring running in the tray.
   win.on('close', e => {
     if (quitting || SERVER_ONLY) return;
     e.preventDefault();
@@ -139,7 +140,7 @@ function createWindow() {
   win.on('closed', () => { win = null; updateTray(); });
 }
 
-// The page counts its unseen tabs in front of its title, "(2) Hearth": shown as a dot on the
+// The page counts its unseen tabs in front of its title, "(2) Glaring": shown as a dot on the
 // taskbar icon (Windows) or as the app's badge (macOS, Linux docks that show one).
 function badge(w, title) {
   const n = Number(/^\((\d+)\)/.exec(title)?.[1]) || 0;
@@ -183,7 +184,7 @@ function openPage(page, url) {
   }
   const w = new BrowserWindow({
     width: 1100, height: 750, minWidth: 700, minHeight: 400,
-    title: 'Hearth', icon: ICON, backgroundColor: '#1e1e1e',
+    title: 'Glaring', icon: ICON, backgroundColor: '#1e1e1e',
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   pageWins.set(page, w);
@@ -205,10 +206,10 @@ async function closeChoice() {
   try { const s = (await api('settings')).settings; mode = s.appClose || 'ask'; LANG = s.lang === 'de' ? 'de' : 'en'; } catch {}
   if (mode === 'quit' || mode === 'tray') return mode;
   const { response, checkboxChecked } = await dialog.showMessageBox(win, {
-    type: 'question', title: 'Hearth',
-    message: t('Keep Hearth running in the tray?', 'Hearth im Tray weiterlaufen lassen?'),
+    type: 'question', title: 'Glaring',
+    message: t('Keep Glaring running in the tray?', 'Glaring im Tray weiterlaufen lassen?'),
     detail: EXTERNAL
-      ? t('The consoles keep running in the Hearth server, also when you quit the app.', 'Die Consoles laufen im Hearth-Server weiter, auch wenn du die App beendest.')
+      ? t('The consoles keep running in the Glaring server, also when you quit the app.', 'Die Consoles laufen im Glaring-Server weiter, auch wenn du die App beendest.')
       : t('In the tray the consoles keep running. Quit closes all consoles.', 'Im Tray laufen die Consoles weiter. Beenden schließt alle Consoles.'),
     buttons: [t('Keep running in the tray', 'Im Tray weiterlaufen'), t('Quit', 'Beenden'), t('Cancel', 'Abbrechen')],
     defaultId: 0, cancelId: 2, noLink: true,
@@ -233,7 +234,7 @@ function createTray() {
 }
 
 // Updates come from the GitHub releases (electron-updater, latest.yml). A new version downloads
-// in the background and installs when Hearth quits, so running consoles are not cut off; the tray
+// in the background and installs when Glaring quits, so running consoles are not cut off; the tray
 // menu and the settings offer to restart now. Only the installed app updates: not `npm run app`,
 // not the portable exe (the settings link to the release page there).
 let UPDATE = null; // {version, updater} once downloaded
@@ -241,9 +242,9 @@ const upd = { status: '', percent: 0, error: '' }; // checking, downloading, rea
 function setupUpdates() {
   const mode = !app.isPackaged ? 'dev' : process.env.PORTABLE_EXECUTABLE_DIR ? 'portable' : 'auto';
   let updater = null;
-  if (mode === 'auto' && process.env.HEARTH_NO_UPDATE !== '1') try { updater = require('electron-updater').autoUpdater; } catch {}
+  if (mode === 'auto' && process.env.GLARING_NO_UPDATE !== '1') try { updater = require('electron-updater').autoUpdater; } catch {}
   const check = () => (updater ? updater.checkForUpdates().catch(() => {}) : Promise.resolve());
-  hearth?.setAppUpdater?.({
+  glaring?.setAppUpdater?.({
     state: () => ({ mode: updater ? 'auto' : mode === 'auto' ? 'portable' : mode, ...upd, ready: UPDATE?.version || '' }),
     check: async () => { await check(); return { ok: true }; },
     install: () => {
@@ -265,7 +266,7 @@ function setupUpdates() {
     UPDATE = { version: info.version, updater };
     Object.assign(upd, { status: 'ready', percent: 100 });
     updateTray();
-    if (Notification.isSupported()) new Notification({ title: 'Hearth', body: t(`Version ${info.version} is ready. It installs when you quit Hearth.`, `Version ${info.version} ist bereit. Sie wird beim Beenden von Hearth installiert.`) }).show();
+    if (Notification.isSupported()) new Notification({ title: 'Glaring', body: t(`Version ${info.version} is ready. It installs when you quit Glaring.`, `Version ${info.version} ist bereit. Sie wird beim Beenden von Glaring installiert.`) }).show();
   });
   setTimeout(check, 10000);
   setInterval(check, 6 * 3600 * 1000);
@@ -280,14 +281,14 @@ function updateTray() {
          { label: t('Stop browser access', 'Browser-Zugriff beenden'), click: () => setBrowser(false) }]
       : [{ label: `${t('Start browser access', 'Browser-Zugriff starten')} (Port ${BROWSER_PORT})`, click: openInBrowser }];
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: win || !SERVER_ONLY ? t('Open Hearth', 'Hearth öffnen') : t('Open in the app window', 'Im App-Fenster öffnen'), click: show },
+    { label: win || !SERVER_ONLY ? t('Open Glaring', 'Glaring öffnen') : t('Open in the app window', 'Im App-Fenster öffnen'), click: show },
     ...browser,
     ...(UPDATE ? [{ type: 'separator' }, { label: t(`Restart and update to ${UPDATE.version}`, `Neu starten und auf ${UPDATE.version} aktualisieren`), click: () => { quitting = true; UPDATE.updater.quitAndInstall(); } }] : []),
     { type: 'separator' },
     // Connected to a script server: quitting closes only this window, the consoles keep running there.
     { label: EXTERNAL ? t('Quit', 'Beenden') : t('Quit (closes all consoles)', 'Beenden (schließt alle Consoles)'), click: () => { quitting = true; app.quit(); } },
   ]));
-  tray.setToolTip(EXTERNAL ? `Hearth – ${t('connected to', 'verbunden mit')} ${URL}` : BROWSER_URL ? `Hearth – ${t('browser access', 'Browser-Zugriff')}: ${BROWSER_URL}` : 'Hearth');
+  tray.setToolTip(EXTERNAL ? `Glaring – ${t('connected to', 'verbunden mit')} ${URL}` : BROWSER_URL ? `Glaring – ${t('browser access', 'Browser-Zugriff')}: ${BROWSER_URL}` : 'Glaring');
 }
 
 function show() {

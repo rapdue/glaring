@@ -1,18 +1,38 @@
-// Hearth's own data: one SQLite file per user, shared by every Hearth server of that user
+// Glaring's own data: one SQLite file per user, shared by every Glaring server of that user
 // (browser server, desktop app), so they all see the same settings, labels and running time.
-//   Windows  %APPDATA%\hearth\hearth.db
-//   macOS    ~/Library/Application Support/hearth/hearth.db
-//   Linux    $XDG_CONFIG_HOME/hearth/hearth.db (~/.config)
-//   HEARTH_DATA=<folder> overrides the folder (Docker: a mounted volume).
+//   Windows  %APPDATA%\glaring\glaring.db
+//   macOS    ~/Library/Application Support/glaring/glaring.db
+//   Linux    $XDG_CONFIG_HOME/glaring/glaring.db (~/.config)
+//   GLARING_DATA=<folder> overrides the folder (Docker: a mounted volume).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-function dataDir(env = process.env, platform = process.platform, home = os.homedir()) {
-  if (env.HEARTH_DATA) return env.HEARTH_DATA;
-  if (platform === 'win32') return path.join(env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'hearth');
-  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'hearth');
-  return path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'hearth');
+const given = env => env.GLARING_DATA || env.HEARTH_DATA || '';
+function userFolder(name, env, platform, home) {
+  if (platform === 'win32') return path.join(env.APPDATA || path.join(home, 'AppData', 'Roaming'), name);
+  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', name);
+  return path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), name);
+}
+const dataDir = (env = process.env, platform = process.platform, home = os.homedir()) => given(env) || userFolder('glaring', env, platform, home);
+
+/**
+ * Takes over what Hearth, as Glaring was called before 2.0, kept: once, and the old files stay.
+ * The database goes last, so that an interrupted copy is made again.
+ */
+function adoptHearthData(env = process.env, platform = process.platform, home = os.homedir()) {
+  const to = dataDir(env, platform, home), from = given(env) || userFolder('hearth', env, platform, home);
+  const db = path.join(to, 'glaring.db'), old = path.join(from, 'hearth.db');
+  if (fs.existsSync(db) || !fs.existsSync(old)) return false;
+  fs.mkdirSync(to, { recursive: true });
+  for (const name of ['remote.json', 'tunnel.json', 'mobile.json']) {
+    const source = path.join(from, name), target = path.join(to, name);
+    if (fs.existsSync(source) && !fs.existsSync(target)) fs.copyFileSync(source, target);
+  }
+  if (fs.existsSync(old + '-wal')) fs.copyFileSync(old + '-wal', db + '-wal');
+  fs.copyFileSync(old, db + '.tmp');
+  fs.renameSync(db + '.tmp', db);
+  return true;
 }
 
 const MAX_KEY = 64;
@@ -20,7 +40,8 @@ const MAX_VALUE = 1 << 20;
 const TICK_MEMORY = 120; // seconds a counted tick is remembered, to drop the same second sent twice
 
 // file: path of the database, or ':memory:' for tests.
-function openStore(file = path.join(dataDir(), 'hearth.db')) {
+function openStore(file) {
+  if (!file) { adoptHearthData(); file = path.join(dataDir(), 'glaring.db'); }
   const { DatabaseSync } = require('node:sqlite');
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
@@ -34,7 +55,7 @@ function openStore(file = path.join(dataDir(), 'hearth.db')) {
     create table if not exists passkeys (id text primary key, public_key blob not null, counter integer not null, name text not null, created integer not null, used integer not null);
     create table if not exists logins (hash text primary key, passkey text not null, label text not null, created integer not null, used integer not null);
     create table if not exists setup_links (hash text primary key, expires integer not null);
-    -- logins that are a paired Hearth (auth.js), not a browser
+    -- logins that are a paired Glaring (auth.js), not a browser
     create table if not exists paired_logins (hash text primary key);
   `);
   const q = {
@@ -210,4 +231,4 @@ function localDay(ms) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-module.exports = { openStore, dataDir, localDay };
+module.exports = { openStore, dataDir, adoptHearthData, localDay };

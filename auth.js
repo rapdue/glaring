@@ -1,4 +1,4 @@
-// Login of a Hearth server that is reachable over the network (HEARTH_PUBLIC_URL): passkeys only.
+// Login of a Glaring server that is reachable over the network (GLARING_PUBLIC_URL): passkeys only.
 // The first passkey is registered through a setup link made on the server itself (over SSH), which
 // is also the way back in when all passkeys are lost. Tokens are stored as hashes only.
 const crypto = require('crypto');
@@ -7,7 +7,7 @@ const { generateRegistrationOptions, verifyRegistrationResponse, generateAuthent
 const SETUP_TTL = 15 * 60 * 1000;
 const SESSION_IDLE = 30 * 24 * 3600 * 1000;
 const CEREMONY_TTL = 5 * 60 * 1000;
-// Pairing another Hearth: the code it shows is entered here by somebody who is logged in.
+// Pairing another Glaring: the code it shows is entered here by somebody who is logged in.
 const PAIR_TTL = 10 * 60 * 1000;
 const MAX_PAIRINGS = 5;
 // No letters and digits that look alike.
@@ -24,7 +24,7 @@ const hash = token => crypto.createHash('sha256').update(String(token || '')).di
  * http is accepted for localhost, where browsers allow them without.
  */
 function publicUrl(url) {
-  const fail = why => { throw new Error(`HEARTH_PUBLIC_URL ${why}: ${url || '(empty)'}`); };
+  const fail = why => { throw new Error(`GLARING_PUBLIC_URL ${why}: ${url || '(empty)'}`); };
   let u;
   try { u = new URL(url); } catch { fail('is not a URL'); }
   const host = u.hostname;
@@ -71,7 +71,7 @@ function createAuth({ store, url, now = Date.now }) {
     return { token };
   }
 
-  // Another Hearth asking to be paired: id (secret, only it knows) -> {code, label, passkey, expires}.
+  // Another Glaring asking to be paired: id (secret, only it knows) -> {code, label, passkey, expires}.
   const pairings = new Map();
   function openPairings() {
     for (const [id, p] of pairings) if (p.expires < now()) pairings.delete(id);
@@ -82,7 +82,7 @@ function createAuth({ store, url, now = Date.now }) {
     origin,
     host,
 
-    /** For a Hearth that wants to be paired: the code to show, and the id to ask with. */
+    /** For a Glaring that wants to be paired: the code to show, and the id to ask with. */
     startPairing(label) {
       const open = openPairings();
       while (open.size >= MAX_PAIRINGS) open.delete(open.keys().next().value);
@@ -91,7 +91,7 @@ function createAuth({ store, url, now = Date.now }) {
       return { id, code: code.slice(0, 4) + '-' + code.slice(4) };
     },
 
-    /** Somebody logged in (current: their session) enters the code. Returns the other Hearth's name. */
+    /** Somebody logged in (current: their session) enters the code. Returns the other Glaring's name. */
     approvePairing(code, current) {
       const p = [...openPairings().values()].find(x => !x.passkey && x.code === cleanCode(code));
       if (!p) throw new Error('Wrong or expired code');
@@ -122,10 +122,10 @@ function createAuth({ store, url, now = Date.now }) {
     async registrationOptions({ setup = '', session: current = '' } = {}) {
       if (!setupValid(setup) && !session(current)) throw new Error('Not allowed to add a passkey');
       const options = await generateRegistrationOptions({
-        rpName: 'Hearth',
+        rpName: 'Glaring',
         rpID,
         userName: 'hearth',
-        userDisplayName: `Hearth (${host})`,
+        userDisplayName: `Glaring (${host})`,
         attestationType: 'none',
         // ES256 and RS256 only: the library's default puts ML-DSA first where Node has it, and some
         // password managers (Proton Pass) create such a passkey but cannot log in with it.

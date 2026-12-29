@@ -39,7 +39,7 @@ test('a worktree is created, shown inside its section and removed from the menu'
 	await expect(tree).toHaveCount(0);
 	await expect.poll(() => fs.existsSync(folder)).toBe(false);
 
-	// The branch stayed: open it again from the menu after adding the worktree outside of Hearth.
+	// The branch stayed: open it again from the menu after adding the worktree outside of Glaring.
 	repo.git('worktree', 'add', '-q', folder, 'feature/x');
 	await section.locator('.gh').click({ button: 'right' });
 	await page.locator('[data-wt-open-menu]').click();

@@ -1,4 +1,4 @@
-// Client for the Hearth server's /api/<name> endpoints. GET for reads; POST (with the x-gv header
+// Client for the Glaring server's /api/<name> endpoints. GET for reads; POST (with the x-gv header
 // the server requires against cross-site requests) for everything that changes something.
 
 export class ApiError extends Error {}

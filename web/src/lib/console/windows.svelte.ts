@@ -8,7 +8,7 @@ const PREFIX = 'hearth-page:';
 export const solo = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('page') || '';
 
 /** Web Locks need a secure context (localhost or https): without them pages stay in one window. */
-// Not inside a local Hearth (remote.svelte.ts): a window opened there would not be part of it.
+// Not inside a local Glaring (remote.svelte.ts): a window opened there would not be part of it.
 export const canDetach = typeof navigator !== 'undefined' && !!navigator.locks && window.parent === window;
 
 export const pageUrl = (id: string) => '/?page=' + encodeURIComponent(id);

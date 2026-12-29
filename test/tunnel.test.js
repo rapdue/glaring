@@ -23,11 +23,11 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 before(async () => {
   port = await freePort();
   tunnelPort = await freePort();
-  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', HEARTH_DATA: data, HEARTH_ID: 'tunnel-test', HEARTH_CLOUDFLARED: path.join(data, 'none') };
-  delete env.HEARTH_PUBLIC_URL;
+  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', GLARING_DATA: data, GLARING_ID: 'tunnel-test', GLARING_CLOUDFLARED: path.join(data, 'none') };
+  delete env.GLARING_PUBLIC_URL;
   child = spawn(process.execPath, [SERVER], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((resolve, reject) => {
-    child.stdout.on('data', d => { if (String(d).includes('Hearth: http')) resolve(); });
+    child.stdout.on('data', d => { if (String(d).includes('Glaring: http')) resolve(); });
     child.once('exit', code => reject(new Error('server ended: ' + code)));
   });
 });

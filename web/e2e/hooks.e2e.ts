@@ -5,7 +5,7 @@ import { demoRepo, saveSettings, tempDir, terminalText, typeInTerminal } from '.
 
 /** What a hook script does, typed into the terminal: reports an event of this tab. */
 const report = (event: string) =>
-	`node -e "fetch(process.env.HEARTH_HOOK_URL+'?tab='+process.env.HEARTH_TAB+'&event=${event}',{method:'POST',headers:{'x-hearth-token':process.env.HEARTH_HOOK_TOKEN}}).then(r=>console.log('sent-'+r.status))"`;
+	`node -e "fetch(process.env.GLARING_HOOK_URL+'?tab='+process.env.GLARING_TAB+'&event=${event}',{method:'POST',headers:{'x-glaring-token':process.env.GLARING_HOOK_TOKEN}}).then(r=>console.log('sent-'+r.status))"`;
 
 test('an event reported by a hook sets the state of its tab', async ({ page, request }) => {
 	await saveSettings(request, { 'consoleTabs@e2e': null, consoleSecs: null, homeDir: tempDir('home') });
@@ -39,8 +39,8 @@ test('an event reported by a hook sets the state of its tab', async ({ page, req
  */
 const FAKE_CLI = `require('readline').createInterface({ input: process.stdin }).on('line', l => {
 	if (l === 'die') return process.kill(process.ppid, 'SIGKILL'); // an interactive bash ignores SIGTERM
-	fetch(process.env.HEARTH_HOOK_URL + '?tab=' + process.env.HEARTH_TAB + '&event=userPromptSubmitted',
-		{ method: 'POST', headers: { 'x-hearth-token': process.env.HEARTH_HOOK_TOKEN }, body: JSON.stringify({ cwd: l }) })
+	fetch(process.env.GLARING_HOOK_URL + '?tab=' + process.env.GLARING_TAB + '&event=userPromptSubmitted',
+		{ method: 'POST', headers: { 'x-glaring-token': process.env.GLARING_HOOK_TOKEN }, body: JSON.stringify({ cwd: l }) })
 		.then(r => console.log('sent-' + r.status));
 });
 console.log('cli-ready');`;
@@ -125,13 +125,13 @@ test('a tab that finishes in the background is counted in the title until looked
 	await saveSettings(request, { 'consoleTabs@e2e': null, consoleSecs: null, consolePages: null, consoleSecPage: null, homeDir: tempDir('home') });
 	await page.goto('/');
 	await expect(page.locator('[data-st]')).toHaveText('TTY active');
-	await expect(page).toHaveTitle('Hearth');
+	await expect(page).toHaveTitle('Glaring');
 	// As with the window in the background.
 	await page.evaluate(() => (document.hasFocus = () => false));
 	await typeInTerminal(page, report('Stop'));
-	await expect(page).toHaveTitle('(1) Hearth');
+	await expect(page).toHaveTitle('(1) Glaring');
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-	await expect(page).toHaveTitle('Hearth');
+	await expect(page).toHaveTitle('Glaring');
 });
 
 test('a section without tabs closes when its folder is deleted', async ({ page, request }) => {

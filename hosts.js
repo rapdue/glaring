@@ -1,6 +1,6 @@
-// Which Host names Hearth answers. Hearth can run commands, so it must not answer a page that
+// Which Host names Glaring answers. Glaring can run commands, so it must not answer a page that
 // made its own domain point at 127.0.0.1 (DNS rebinding): only loopback names, plus the names in
-// HEARTH_HOSTS (comma separated; a leading dot allows every subdomain, e.g. .lan).
+// GLARING_HOSTS (comma separated; a leading dot allows every subdomain, e.g. .lan).
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
 const parseHosts = s => String(s || '').split(',').map(h => h.trim().toLowerCase()).filter(Boolean);

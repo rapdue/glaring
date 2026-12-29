@@ -1,11 +1,11 @@
-// Hearth's MCP server for the AI CLIs, over HTTP. One tool, ask_user: the questions show on a page
+// Glaring's MCP server for the AI CLIs, over HTTP. One tool, ask_user: the questions show on a page
 // of the tab that asked, and the call returns once the user has answered them there.
 const MAX_QUESTIONS = 20;
 const KEEPALIVE = 25000; // a call without progress is given up after a few minutes
 
 const TOOL = {
   name: 'ask_user',
-  description: 'Ask the user questions on a page in Hearth instead of in the terminal. Use it when the user asks for questions "in Hearth" (e.g. "ask me in Hearth", "mach das in Hearth"). '
+  description: 'Ask the user questions on a page in Glaring instead of in the terminal. Use it when the user asks for questions "in Glaring" (e.g. "ask me in Glaring", "mach das in Glaring"). '
     + 'Send all questions of a round in one call, each with your recommended answer. The call returns when the user has submitted the answers, which can take long: wait for it, do not ask again in the terminal.',
   inputSchema: {
     type: 'object',
@@ -40,7 +40,7 @@ function cleanQuestions(list) {
 function resultText(questions, result) {
   if (result.status === 'dismissed') return 'The user dismissed the questions without answering. Ask what they want instead.';
   if (result.status) return 'The questions were not answered: ' + (result.status === 'replaced' ? 'newer questions replaced them.' : 'the session was closed.');
-  return 'The user answered in Hearth:\n\n' + questions.map((q, i) => `${i + 1}. ${q.title}\nAnswer: ${text(result.answers[i]) || '(left open)'}`).join('\n\n');
+  return 'The user answered in Glaring:\n\n' + questions.map((q, i) => `${i + 1}. ${q.title}\nAnswer: ${text(result.answers[i]) || '(left open)'}`).join('\n\n');
 }
 
 /** ask(tab, questions): {done: Promise<result>, cancel()}, or null when the tab does not exist. */
@@ -56,7 +56,7 @@ function createMcp({ ask, version = '' }) {
     for await (const ch of req) if (body.length < 1e6) body += ch;
     let msg;
     try { msg = JSON.parse(body); } catch { return reply(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
-    const tab = String(req.headers['x-hearth-tab'] || '');
+    const tab = String(req.headers['x-glaring-tab'] || '');
     const { id, method, params = {} } = msg || {};
     if (id === undefined) {
       if (method === 'notifications/cancelled') running.get(tab + ' ' + params.requestId)?.();
@@ -65,7 +65,7 @@ function createMcp({ ask, version = '' }) {
     const result = r => reply(200, { jsonrpc: '2.0', id, result: r });
     const error = (code, message) => reply(200, { jsonrpc: '2.0', id, error: { code, message } });
 
-    if (method === 'initialize') return result({ protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'hearth', version } });
+    if (method === 'initialize') return result({ protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'glaring', version } });
     if (method === 'ping') return result({});
     if (method === 'tools/list') return result({ tools: [TOOL] });
     if (method !== 'tools/call') return error(-32601, 'Method not found');
@@ -75,7 +75,7 @@ function createMcp({ ask, version = '' }) {
     const fail = message => result({ content: [{ type: 'text', text: message }], isError: true });
     if (!questions) return fail(`questions: 1 to ${MAX_QUESTIONS} entries, each with a title.`);
     const call = ask(tab, questions);
-    if (!call) return fail('This session has no Hearth tab: ask in the terminal.');
+    if (!call) return fail('This session has no Glaring tab: ask in the terminal.');
 
     // The answer can take hours: a stream that starts at once and reports progress meanwhile.
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
@@ -104,10 +104,10 @@ function createMcp({ ask, version = '' }) {
 /** The --mcp-config file of the CLI: address, token and tab come from the terminal's environment. */
 const mcpConfig = () => ({
   mcpServers: {
-    hearth: {
+    glaring: {
       type: 'http',
-      url: '${HEARTH_MCP_URL}',
-      headers: { 'x-hearth-token': '${HEARTH_HOOK_TOKEN}', 'x-hearth-tab': '${HEARTH_TAB}' },
+      url: '${GLARING_MCP_URL}',
+      headers: { 'x-glaring-token': '${GLARING_HOOK_TOKEN}', 'x-glaring-tab': '${GLARING_TAB}' },
       timeout: 86400000,
     },
   },

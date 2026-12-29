@@ -3,7 +3,7 @@
 //     subagents/<child>.json       {conversationId, subagentDescriptor: {typeName, role}}
 //     logs/transcript.jsonl        what the conversation did
 //     messages/<id>.json           {sender, recipient, content, timestamp}: the task comes from here
-// The hooks Hearth already has report them with rootConversationId (PreInvocation, Stop).
+// The hooks Glaring already has report them with rootConversationId (PreInvocation, Stop).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

@@ -1,11 +1,11 @@
-# Starts the Hearth server for the browser.
+# Starts the Glaring server for the browser.
 #   .\start.ps1            id "hearth": the same tabs as the desktop app (only one of them runs it)
 #   .\start.ps1 -Id dev    own id, own list of tabs (use another port too: $env:PORT=4460)
-param([string]$Id = $(if ($env:HEARTH_ID) { $env:HEARTH_ID } else { 'hearth' }))
+param([string]$Id = $(if ($env:GLARING_ID) { $env:GLARING_ID } else { 'hearth' }))
 Set-Location $PSScriptRoot
 $port = if ($env:PORT) { [int]$env:PORT } else { 4455 }
 $url = "http://localhost:$port"
-$env:HEARTH_ID = $Id
+$env:GLARING_ID = $Id
 
 $running = $false
 try {
@@ -16,7 +16,7 @@ try {
 } catch {}
 
 if ($running) {
-  Write-Host "Hearth is already running on $url" -ForegroundColor Green
+  Write-Host "Glaring is already running on $url" -ForegroundColor Green
   Start-Process $url
   exit 0
 }
@@ -28,7 +28,7 @@ if (-not (Test-Path (Join-Path $PSScriptRoot 'web/build/index.html'))) {
   if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }
 
-Write-Host "Starting Hearth on $url (id $Id) ..." -ForegroundColor Cyan
+Write-Host "Starting Glaring on $url (id $Id) ..." -ForegroundColor Cyan
 # Opens the browser once the server answers; a server that refuses to start (same id already
 # running, e.g. the desktop app) opens nothing.
 Start-Job -ScriptBlock {

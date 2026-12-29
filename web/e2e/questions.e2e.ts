@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { saveSettings, tempDir, terminalText, typeInTerminal } from './helpers';
 
 /** What the CLI's MCP client does, typed into the terminal: asks, and prints the result. */
-const ask = `node -e "const e=process.env;fetch(e.HEARTH_MCP_URL,{method:'POST',headers:{'x-hearth-token':e.HEARTH_HOOK_TOKEN,'x-hearth-tab':e.HEARTH_TAB},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'ask_user',arguments:{questions:[{title:'Which port?',recommendation:'4455'},{title:'Which name?'}]}}})}).then(r=>r.text()).then(t=>console.log(JSON.parse(t.split('data: ')[1]).result.content[0].text))"`;
+const ask = `node -e "const e=process.env;fetch(e.GLARING_MCP_URL,{method:'POST',headers:{'x-glaring-token':e.GLARING_HOOK_TOKEN,'x-glaring-tab':e.GLARING_TAB},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'ask_user',arguments:{questions:[{title:'Which port?',recommendation:'4455'},{title:'Which name?'}]}}})}).then(r=>r.text()).then(t=>console.log(JSON.parse(t.split('data: ')[1]).result.content[0].text))"`;
 
 test('questions of an AI CLI are answered on their page', async ({ page, request }) => {
 	await saveSettings(request, { 'consoleTabs@e2e': null, consoleSecs: null, consolePages: null, consoleSecPage: null, homeDir: tempDir('home') });
@@ -45,7 +45,7 @@ test('questions of an AI CLI are answered on their page', async ({ page, request
 const FAKE_CLI = `process.stdin.setRawMode(true);
 let got = '';
 process.stdin.on('data', d => { got += d; if (got.endsWith('\\r')) { console.log('got-' + got.replace(/\\r/g, '\\n')); process.exit(); } });
-fetch(process.env.HEARTH_HOOK_URL + '?tab=' + process.env.HEARTH_TAB + '&event=Stop', { method: 'POST', headers: { 'x-hearth-token': process.env.HEARTH_HOOK_TOKEN } })
+fetch(process.env.GLARING_HOOK_URL + '?tab=' + process.env.GLARING_TAB + '&event=Stop', { method: 'POST', headers: { 'x-glaring-token': process.env.GLARING_HOOK_TOKEN } })
 	.then(() => process.stdout.write('\\x1b[?2004hcli-ready'));`;
 
 test('unanswered questions stay with their tab over a restart', async ({ page, request }) => {

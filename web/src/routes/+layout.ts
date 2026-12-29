@@ -1,6 +1,6 @@
 import { settings } from '#lib/settings.svelte.js';
 
-// A single-page app served by Hearth's Node server: no server rendering, no prerendering.
+// A single-page app served by Glaring's Node server: no server rendering, no prerendering.
 export const ssr = false;
 export const prerender = false;
 

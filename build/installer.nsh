@@ -1,7 +1,8 @@
-; Second start menu entry: Hearth without a window, opened in the default browser (--server).
+; Second start menu entry: Glaring without a window, opened in the default browser (--server).
 !macro customInstall
-  CreateShortCut "$SMPROGRAMS\Hearth (Browser).lnk" "$INSTDIR\Hearth.exe" "--server" "$INSTDIR\Hearth.exe" 0
+  Delete "$SMPROGRAMS\Hearth (Browser).lnk"
+  CreateShortCut "$SMPROGRAMS\Glaring (Browser).lnk" "$INSTDIR\Glaring.exe" "--server" "$INSTDIR\Glaring.exe" 0
 !macroend
 !macro customUnInstall
-  Delete "$SMPROGRAMS\Hearth (Browser).lnk"
+  Delete "$SMPROGRAMS\Glaring (Browser).lnk"
 !macroend

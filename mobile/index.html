@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Hearth</title>
+<title>Glaring</title>
 <style>
   :root { color-scheme: dark; --bg: #111214; --card: #1c1d20; --raised: #2a2c30; --line: #313338; --text: #f2f2f4; --dim: #8b8e96; --blue: #7aa7ff; --orange: #f0a030; --term: #282c34; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -109,9 +109,9 @@
 </svg>
 
 <section id="pair" hidden>
-  <h1>Hearth koppeln</h1>
+  <h1>Glaring koppeln</h1>
   <form>
-    <span class="note">In Hearth (PC oder Browser): Einstellungen → Handy-Zugriff → „Code anzeigen“. Den Code hier eingeben.</span>
+    <span class="note">In Glaring (PC oder Browser): Einstellungen → Handy-Zugriff → „Code anzeigen“. Den Code hier eingeben.</span>
     <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000">
     <button class="wide primary">Koppeln</button>
     <span class="err" id="pairErr"></span>
@@ -209,7 +209,7 @@ async function call(path, body) {
   return j;
 }
 
-const problem = e => e.status ? e.message : 'Keine Verbindung zu Hearth';
+const problem = e => e.status ? e.message : 'Keine Verbindung zu Glaring';
 
 // ---- What a tab is doing ----
 
@@ -363,7 +363,7 @@ async function readScreen(id) {
   if (current() !== id) return;
   drawHead();
   for (const b of document.querySelectorAll('.bar button')) b.disabled = !j.running;
-  if (!j.running) { rev = 0; $('out').textContent = 'Dieser Tab läuft nicht. Öffne Hearth am PC, dann startet er.'; return; }
+  if (!j.running) { rev = 0; $('out').textContent = 'Dieser Tab läuft nicht. Öffne Glaring am PC, dann startet er.'; return; }
   if (j.text === undefined) return;
   const box = $('screen');
   // Follow new output, unless the reader has scrolled up.
@@ -540,7 +540,7 @@ $('toInbox').onclick = () => { location.hash = ''; };
 $('toSpaces').onclick = () => { location.hash = 'spaces'; };
 
 // In the app: a way back to the address screen.
-if (/HearthApp/.test(navigator.userAgent)) {
+if (/GlaringApp/.test(navigator.userAgent)) {
   $('setup').hidden = false;
   $('setup').onclick = () => { location.href = 'hearth:setup'; };
 }

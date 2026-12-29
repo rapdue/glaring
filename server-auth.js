@@ -1,4 +1,4 @@
-// The gate of a Hearth server that is reachable over the network (HEARTH_PUBLIC_URL): every request
+// The gate of a Glaring server that is reachable over the network (GLARING_PUBLIC_URL): every request
 // and every terminal needs a login (auth.js). The sender's address counts for nothing: behind a
 // reverse proxy everything comes from this machine.
 const OPEN_PAGES = new Set(['/login', '/setup', '/favicon.svg', '/robots.txt']);
@@ -6,7 +6,7 @@ const MAX_BODY = 64 * 1024;
 const WINDOW = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 60; // /auth calls of one address without a login, per window
 
-// hookToken(req): the request carries the token of Hearth's own terminals.
+// hookToken(req): the request carries the token of Glaring's own terminals.
 // onRevoked(): logins ended, open connections that used them must close.
 // onRemoved(): a device or passkey was taken out of the list, maybe because somebody else had it.
 function createGate({ auth, hookToken, onRevoked, onRemoved = () => {}, now = Date.now }) {
@@ -57,13 +57,13 @@ function createGate({ auth, hookToken, onRevoked, onRemoved = () => {}, now = Da
     const loggedIn = ({ token: t }) => reply(res, 200, { ok: true }, { 'Set-Cookie': cookie(t, 30 * 24 * 3600) });
     try {
       const p = await body(req);
-      // Another Hearth has no login yet: it starts a pairing and asks whether it was approved. The
+      // Another Glaring has no login yet: it starts a pairing and asks whether it was approved. The
       // id it asks with cannot be guessed, so asking does not count as an attempt.
       if (path === '/auth/pair/start') return reply(res, 200, auth.startPairing(p.label));
       if (path === '/auth/pair/poll') return reply(res, 200, auth.pollPairing(p.id));
-      // A paired Hearth works in the terminals; who may log in is decided in a browser.
+      // A paired Glaring works in the terminals; who may log in is decided in a browser.
       if (current?.paired && ['/auth/register/options', '/auth/register', '/auth/devices/remove', '/auth/pair/approve'].includes(path))
-        return reply(res, 403, { error: 'Not with a paired Hearth: open the server in a browser' });
+        return reply(res, 403, { error: 'Not with a paired Glaring: open the server in a browser' });
       const label = String(req.headers['user-agent'] || '');
       switch (path) {
         case '/auth/setup': return reply(res, 200, { valid: auth.setupValid(p.setup) });
@@ -108,10 +108,10 @@ function createGate({ auth, hookToken, onRevoked, onRemoved = () => {}, now = Da
       res.setHeader('X-Frame-Options', 'DENY');
       res.setHeader('Referrer-Policy', 'no-referrer');
       if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
-      if (!originOk(req)) return reply(res, 403, { error: 'Hearth: origin not allowed' }), true;
+      if (!originOk(req)) return reply(res, 403, { error: 'Glaring: origin not allowed' }), true;
       const path = url.pathname;
       if (path === '/api/agentstate' || path === '/api/mcp') {
-        // Called by the CLIs in Hearth's terminals, directly: never through the proxy.
+        // Called by the CLIs in Glaring's terminals, directly: never through the proxy.
         if (hookToken(req) && !req.headers['x-forwarded-for']) return false;
         return reply(res, 403, { error: 'forbidden' }), true;
       }

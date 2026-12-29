@@ -1,4 +1,4 @@
-// Settings and sidebar state shared by every Hearth window (browser and desktop app) live in the
+// Settings and sidebar state shared by every Glaring window (browser and desktop app) live in the
 // server's SQLite file. This store loads them before the app renders, saves changes back and picks
 // up changes made in other windows. Values are strings, as in localStorage, which mirrors them for
 // a server without a store.

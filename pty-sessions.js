@@ -20,23 +20,23 @@ const findGitBash = (exists = fs.existsSync) => GIT_BASH_PATHS.find(p => exists(
 const SAFE_ID = /^[A-Za-z0-9._-]+$/;
 const resumeArgs = (resume, resumeFlag, continueFlag) =>
   resume === '__last__' ? ` ${continueFlag}` : (resume && SAFE_ID.test(resume) ? ` ${resumeFlag} ${resume}` : '');
-// Hearth's MCP server (questions on a page, mcp.js), for this run of the CLI only: its configuration
+// Glaring's MCP server (questions on a page, mcp.js), for this run of the CLI only: its configuration
 // is not touched. file: the --mcp-config file. Showing questions needs no permission prompt.
-const hearthMcp = file => ['--mcp-config', file, '--allowedTools', 'mcp__hearth__ask_user'];
+const glaringMcp = file => ['--mcp-config', file, '--allowedTools', 'mcp__glaring__ask_user'];
 // yoloFlag: runs the CLI without permission prompts; only where a CLI has one here is `yolo` honoured.
-const cliShell = (id, name, icon, cmd, resumeFlag = '--resume', continueFlag = '--continue', yoloFlag = '', always = '', hearthTools = false) => ({
+const cliShell = (id, name, icon, cmd, resumeFlag = '--resume', continueFlag = '--continue', yoloFlag = '', always = '', glaringTools = false) => ({
   id, name, icon, probe: cmd,
   // via 'cmd': in cmd, which starts much faster than PowerShell; the tab is a cmd after the CLI ends.
   launch: ({ resume, yolo, mcp, ps = 'pwsh.exe', via } = {}) => {
     const head = `${cmd}${always}${yolo && yoloFlag ? ' ' + yoloFlag : ''}`, tail = resumeArgs(resume, resumeFlag, continueFlag);
-    const file = hearthTools ? mcp : '';
+    const file = glaringTools ? mcp : '';
     // For cmd the file is an argument of its own: node-pty quotes it, cmd does not read \" inside one.
-    if (via === 'cmd') return { file: 'cmd.exe', args: ['/k', ...(file ? [...head.split(' '), ...hearthMcp(file), ...tail.split(' ').filter(Boolean)] : [head + tail])] };
-    const tools = file ? ' ' + hearthMcp(`'${file.replace(/'/g, "''")}'`).join(' ') : '';
+    if (via === 'cmd') return { file: 'cmd.exe', args: ['/k', ...(file ? [...head.split(' '), ...glaringMcp(file), ...tail.split(' ').filter(Boolean)] : [head + tail])] };
+    const tools = file ? ' ' + glaringMcp(`'${file.replace(/'/g, "''")}'`).join(' ') : '';
     return { file: ps, args: ['-NoLogo', '-NoExit', '-Command', `Write-Host ""; ${head}${tools}${tail}`] };
   },
   launchUnix: ({ resume, yolo, mcp, sh } = {}) => {
-    const tools = hearthTools && mcp ? ' ' + hearthMcp(`'${mcp.replace(/'/g, "'\\''")}'`).join(' ') : '';
+    const tools = glaringTools && mcp ? ' ' + glaringMcp(`'${mcp.replace(/'/g, "'\\''")}'`).join(' ') : '';
     return { file: sh, args: ['-ilc', `echo; ${cmd}${always}${yolo && yoloFlag ? ' ' + yoloFlag : ''}${tools}${resumeArgs(resume, resumeFlag, continueFlag)}; exec "${sh}" -il`] };
   },
 });
@@ -103,7 +103,7 @@ async function listShells({ platform = process.platform, exists = fs.existsSync,
   return defs.filter((_, i) => ok[i]).map(d => ({ id: d.id, name: typeof d.name === 'function' ? d.name({ env, exists }) : d.name, icon: d.icon }));
 }
 
-// Program status (OSC 7501) as the tab states, and its app names as Hearth's CLIs.
+// Program status (OSC 7501) as the tab states, and its app names as Glaring's CLIs.
 const PROGRAM_STATES = { idle: 'idle', working: 'working', done: 'done', blocked: 'waiting', error: 'error' };
 const PROGRAM_APPS = { 'claude-code': 'claude', codex: 'codex', copilot: 'copilot', opencode: 'opencode', agy: 'agy' };
 

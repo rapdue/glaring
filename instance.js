@@ -1,4 +1,4 @@
-// One Hearth server per id. The id names the list of open tabs: two servers with the
+// One Glaring server per id. The id names the list of open tabs: two servers with the
 // same id would start every tab twice. A lock file per id in the data folder records who runs it:
 //   instance-<id>.json  {pid, port, app}
 // port: where a browser reaches that server (null: not reachable, e.g. the desktop app with
@@ -31,7 +31,7 @@ function claim(dir, id, info, alive = isAlive) {
     if (holder && holder.pid !== info.pid) return holder;
     try { fs.unlinkSync(file); } catch {}
   }
-  throw new Error(`Hearth: lock file ${file} cannot be taken`);
+  throw new Error(`Glaring: lock file ${file} cannot be taken`);
 }
 
 function updateLock(dir, id, pid, patch) {

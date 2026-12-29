@@ -1,11 +1,13 @@
-# Hearth
+<img src="docs/logo.svg" alt="" width="120" align="right">
+
+# Glaring
 
 Run many terminals and AI coding CLIs side by side, grouped by project, with a git view next to them.
 Use it in the browser or as a desktop app.
 
-![Hearth: terminals grouped by project, the new-console menu, the git view, the folders view and the file view](docs/hearth.gif)
+![Glaring: terminals grouped by project, the new-console menu, the git view, the folders view and the file view](docs/hearth.gif)
 
-Hearth is for people who keep several AI agents and shells busy in several repositories at once.
+Glaring is for people who keep several AI agents and shells busy in several repositories at once.
 Every folder gets a section in the sidebar; every console in it keeps running when you close the
 browser tab, and comes back after a restart.
 
@@ -26,8 +28,8 @@ browser tab, and comes back after a restart.
   optional desktop notifications. Running time is counted per tool and, for the AI CLIs, per section; the
   analytics page also reads the local logs of the AI CLIs (turns, tokens, models).
   With *AI CLI status through hooks* Claude Code, Codex, GitHub Copilot and
-  Antigravity report working, waiting and done themselves (Hearth asks when one is first opened,
-  before it adds hooks to its configuration); otherwise Hearth judges by the terminal output.
+  Antigravity report working, waiting and done themselves (Glaring asks when one is first opened,
+  before it adds hooks to its configuration); otherwise Glaring judges by the terminal output.
   Codex runs the hooks only after you trust them once with `/hooks`.
   A CLI that reports its state in its output ([Program Status, OSC 7501](https://www.superlogical.com/rex/docs/build/program-status),
   e.g. Claude Code) needs neither: the tab also shows what it waits for, such as the permission it asks
@@ -39,12 +41,12 @@ browser tab, and comes back after a restart.
 - **Subagents, read only.** The subagents that Claude Code, Codex, GitHub Copilot and Antigravity
   start themselves are listed under their tab (running or finished, with their duration, nested ones
   indented). A click shows the task, the tool calls and the answer in place of the terminal, as they
-  happen; nothing can be typed to them. Needs the status through hooks. Hearth reads this from the CLI's
+  happen; nothing can be typed to them. Needs the status through hooks. Glaring reads this from the CLI's
   own logs, whose format is not documented and may change with a new version of the CLI. Codex stores
   the task of a subagent encrypted, so it is not shown.
-- **Questions on a page.** Tell Claude Code to *ask me in Hearth*: its questions, each with a
+- **Questions on a page.** Tell Claude Code to *ask me in Glaring*: its questions, each with a
   recommended answer, show on a page of the tab instead of the terminal, and the answers go back to
-  the session when you submit them. Unanswered questions stay with their tab over a restart; their answers are then typed into the resumed session. Only for Claude Code tabs opened by Hearth, which gets the tool
+  the session when you submit them. Unanswered questions stay with their tab over a restart; their answers are then typed into the resumed session. Only for Claude Code tabs opened by Glaring, which gets the tool
   through `--mcp-config`; its configuration is not changed.
 - **Sessions survive.** Open tabs and their output are kept by the server; after a restart the AI
   CLIs resume their last session. Old sessions can be reopened from the history.
@@ -74,19 +76,19 @@ browser tab, and comes back after a restart.
 
 | | Download |
 | --- | --- |
-| Windows installer | [Hearth-Setup.exe](https://github.com/rapdue/hearth/releases/latest/download/Hearth-Setup.exe) |
-| Windows portable | [Hearth-portable.exe](https://github.com/rapdue/hearth/releases/latest/download/Hearth-portable.exe) |
-| Linux AppImage | [Hearth.AppImage](https://github.com/rapdue/hearth/releases/latest/download/Hearth.AppImage) |
+| Windows installer | [Glaring-Setup.exe](https://github.com/rapdue/hearth/releases/latest/download/Glaring-Setup.exe) |
+| Windows portable | [Glaring-portable.exe](https://github.com/rapdue/hearth/releases/latest/download/Glaring-portable.exe) |
+| Linux AppImage | [Glaring.AppImage](https://github.com/rapdue/hearth/releases/latest/download/Glaring.AppImage) |
 | Linux .deb | [all releases](https://github.com/rapdue/hearth/releases) |
 
 The Windows installer installs per user (no admin rights). The installed app and the AppImage
 **update themselves**: a new release downloads in the background and installs when you quit
-Hearth, or right away from the tray menu. The portable exe does not update.
+Glaring, or right away from the tray menu. The portable exe does not update.
 
 - The app's own server listens on a random port that only its window can use.
 - **Browser access** is off until you switch it on in Settings (port 4455 by default); it then
   opens again at every start. The tray menu switches it too.
-- Closing the window asks whether Hearth should keep running in the tray (with "remember").
+- Closing the window asks whether Glaring should keep running in the tray (with "remember").
 
 The installers are not code-signed yet, so Windows SmartScreen asks once before running them.
 
@@ -107,32 +109,32 @@ On Windows, `.\start.ps1` does the same and opens the browser.
 ### Docker / Podman
 
 ```sh
-HEARTH_ROOT=/path/to/your/code docker compose up -d     # http://localhost:4455
+GLARING_ROOT=/path/to/your/code docker compose up -d     # http://localhost:4455
 ```
 
-The container sees only `HEARTH_ROOT` (as `/work`). Behind a Traefik reverse proxy, add
+The container sees only `GLARING_ROOT` (as `/work`). Behind a Traefik reverse proxy, add
 [`compose.traefik.yaml`](compose.traefik.yaml).
 
 ## Remote server
 
-Run Hearth on your own server, so that the AI CLIs keep working while your computer is off, and
+Run Glaring on your own server, so that the AI CLIs keep working while your computer is off, and
 open it in any browser, also on the phone. Everything needs a login with a passkey. You need an
 Ubuntu 24.04 server (2 vCPU and 4 GB RAM are a sensible minimum) and a host name whose DNS record
 points at it. On the server, as root:
 
 ```sh
-d=$(mktemp -d) && git clone https://github.com/rapdue/hearth.git "$d" && bash "$d/install/linux.sh" --domain hearth.example.ch
+d=$(mktemp -d) && git clone https://github.com/rapdue/hearth.git "$d" && bash "$d/install/linux.sh" --domain glaring.example.ch
 ```
 
 Always clone into a new folder like this: a fixed path in `/tmp` could be prepared by a program on
 the server, and you run the script as root.
 
 The script installs Node, [Caddy](https://caddyserver.com) for HTTPS and the packages of Claude
-Code's sandbox, creates the user `hearth` (without sudo), runs Hearth as its service and prints a
+Code's sandbox, creates the user `glaring` (without sudo), runs Glaring as its service and prints a
 link. Open it within 15 minutes to register your first passkey (Windows Hello, phone or security
 key). Allow only the ports 22, 80 and 443 in the server's firewall.
 
-Then, in a Hearth terminal on the server: install and log in to your AI CLIs (Settings offers the
+Then, in a Glaring terminal on the server: install and log in to your AI CLIs (Settings offers the
 installation), and give git access to your repositories, e.g. with `gh auth login` or an SSH key.
 Grant only what the agents need: a fine-grained token for chosen repositories, and branch
 protection on `main`.
@@ -141,9 +143,9 @@ On the server:
 
 | Command | Does |
 | --- | --- |
-| `hearth setup-link` | A new link to register a passkey, also when all are lost |
-| `hearth update` | Installs the newest release and restarts; running terminals end, the AI CLIs resume |
-| `hearth status`, `logs`, `restart` | The service |
+| `glaring setup-link` | A new link to register a passkey, also when all are lost |
+| `glaring update` | Installs the newest release and restarts; running terminals end, the AI CLIs resume |
+| `glaring status`, `logs`, `restart` | The service |
 
 With your own reverse proxy use `--no-caddy`, and `--listen 0.0.0.0` if the proxy runs in a
 container (then keep the port closed in the firewall). The proxy must keep the `Host` header,
@@ -152,53 +154,53 @@ forward WebSockets and set `X-Forwarded-For`.
 To try it on your computer with Podman or Docker (http is accepted for `localhost` only):
 
 ```sh
-podman build -t hearth-server .
-podman run -d --name hearth-server -p 4460:4455 -e HEARTH_PUBLIC_URL=http://localhost:4460 hearth-server
-podman exec hearth-server node server.js setup-link
+podman build -t glaring-server .
+podman run -d --name glaring-server -p 4460:4455 -e GLARING_PUBLIC_URL=http://localhost:4460 glaring-server
+podman exec glaring-server node server.js setup-link
 ```
 
 After a reboot of the server the CLIs start again once a window connects.
 
-### Pair your Hearth with the server
+### Pair your Glaring with the server
 
-The Hearth on your computer can show the server as a page of its own, next to your local pages: its
-terminals and their state, pasting images, and notifications. Both need Hearth 1.12.0 or later.
+The Glaring on your computer can show the server as a page of its own, next to your local pages: its
+terminals and their state, pasting images, and notifications. Both need Glaring 1.12.0 or later.
 
 1. On your computer: *Settings* → *Your server*, enter the server's address. A code appears.
 2. Open the server in the browser with the button below it, log in with your passkey and enter the code.
 
-The server then lists this Hearth among the logins, where you can remove it; unused for 30 days, it
+The server then lists this Glaring among the logins, where you can remove it; unused for 30 days, it
 ends by itself. **The token on your computer runs commands on the server**: treat the computer like a
-logged-in browser. A paired Hearth cannot add passkeys or remove logins itself, but whoever can run
+logged-in browser. A paired Glaring cannot add passkeys or remove logins itself, but whoever can run
 commands on the server can change its database.
 
-The server's page is the server's own UI, loaded through a second port of your Hearth that only this
-computer reaches, so it cannot touch your local terminals. It works where Hearth is opened on the
+The server's page is the server's own UI, loaded through a second port of your Glaring that only this
+computer reaches, so it cannot touch your local terminals. It works where Glaring is opened on the
 computer it runs on (desktop app, `localhost`). When the versions differ, the page says so and offers
-to update the server (`hearth update`, which ends the terminals there).
+to update the server (`glaring update`, which ends the terminals there).
 
 ## Cloudflare Tunnel
 
-Reach the Hearth on your computer from another one, with a browser only. No port is opened:
+Reach the Glaring on your computer from another one, with a browser only. No port is opened:
 `cloudflared` connects out to Cloudflare.
 
 1. Install `cloudflared` (Windows: `winget install Cloudflare.cloudflared`).
 2. In Cloudflare, create a tunnel and add a public host name that points to `http://localhost:4457`.
-3. In Hearth: **Settings → Cloudflare Tunnel**, enter the host name and the tunnel token, switch it on.
+3. In Glaring: **Settings → Cloudflare Tunnel**, enter the host name and the tunnel token, switch it on.
 4. **Passkey link**: open it within 15 minutes on the other computer and register a passkey.
 
 Everything that comes through the tunnel needs that passkey, with or without Cloudflare Access.
-Whoever has it can run commands on your computer. Hearth must be running; a server with
-`HEARTH_PUBLIC_URL` does not need this.
+Whoever has it can run commands on your computer. Glaring must be running; a server with
+`GLARING_PUBLIC_URL` does not need this.
 
 ## Phone (Android)
 
 Read your tabs and send new prompts from the phone, in the same network as the computer.
 
-1. In Hearth: **Settings → Phone access**, switch it on. It shows the address (port 4456). Windows asks
+1. In Glaring: **Settings → Phone access**, switch it on. It shows the address (port 4456). Windows asks
    once whether to allow the connection: allow it for private networks.
 2. Build the app with `pwsh android/build.ps1` (needs a JDK and the Android SDK), copy
-   `android/build/hearth.apk` to the phone and install it.
+   `android/build/glaring.apk` to the phone and install it.
 3. In the app enter the address, then the code from **Show code**.
 
 The phone shows an inbox of the open tabs, sorted by what they need (needs you, done, working,
@@ -210,14 +212,14 @@ removes them). The connection is plain http: switch it on only in a network you 
 forward the port to the internet.
 
 On a [remote server](#remote-server) switch it on in the settings there and enter the server's address
-(`hearth.example.ch`) in the app. No port is opened: the app uses `https://…/m/`, where the pairing
+(`glaring.example.ch`) in the app. No port is opened: the app uses `https://…/m/`, where the pairing
 takes the place of the passkey. A phone not used for 30 days has to be paired again.
 
 ## Security
 
-Hearth runs commands on the machine it runs on. Without `HEARTH_PUBLIC_URL` it has **no login**:
+Glaring runs commands on the machine it runs on. Without `GLARING_PUBLIC_URL` it has **no login**:
 it listens on `127.0.0.1` only and answers only the host names `localhost`, `127.0.0.1` and `[::1]`
-(plus `HEARTH_HOSTS`), which blocks pages of other sites, including DNS rebinding. To reach it
+(plus `GLARING_HOSTS`), which blocks pages of other sites, including DNS rebinding. To reach it
 over a network use the [remote server](#remote-server) setup, never a plain published port.
 Found a problem? See [SECURITY.md](SECURITY.md).
 
@@ -227,15 +229,15 @@ Found a problem? See [SECURITY.md](SECURITY.md).
 | --- | --- | --- |
 | `PORT` | `4455` | Port of the browser server |
 | `HOST` | `127.0.0.1` | Address it listens on |
-| `HEARTH_ID` | `hearth` | Id of the server: names its list of open tabs. Only one server per id runs. The desktop app uses `hearth` too, so it shares the tabs of `npm start`; start a second server with another id (`.\start.ps1 -Id dev`). |
-| `HEARTH_DATA` | see below | Folder of the database |
-| `HEARTH_HOSTS` | | Extra host names to answer, comma separated (`.lan` allows all subdomains) |
-| `HEARTH_PUBLIC_URL` | | Address of a [remote server](#remote-server), e.g. `https://hearth.example.ch`: switches the passkey login on |
-| `HEARTH_PORT` | random | Desktop app: fixed port of its own server |
-| `HEARTH_STANDALONE` | | Desktop app: `1` never connects to a running `npm start` server |
+| `GLARING_ID` | `hearth` | Id of the server: names its list of open tabs. Only one server per id runs. The desktop app uses `hearth` too, so it shares the tabs of `npm start`; start a second server with another id (`.\start.ps1 -Id dev`). |
+| `GLARING_DATA` | see below | Folder of the database |
+| `GLARING_HOSTS` | | Extra host names to answer, comma separated (`.lan` allows all subdomains) |
+| `GLARING_PUBLIC_URL` | | Address of a [remote server](#remote-server), e.g. `https://glaring.example.ch`: switches the passkey login on |
+| `GLARING_PORT` | random | Desktop app: fixed port of its own server |
+| `GLARING_STANDALONE` | | Desktop app: `1` never connects to a running `npm start` server |
 
-The database `hearth.db` lives in `%APPDATA%\hearth` (Windows), `~/Library/Application Support/hearth`
-(macOS) or `~/.config/hearth` (Linux).
+The database `glaring.db` lives in `%APPDATA%\glaring` (Windows), `~/Library/Application Support/glaring`
+(macOS) or `~/.config/glaring` (Linux).
 
 ## Development
 

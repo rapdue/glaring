@@ -2,7 +2,7 @@
 // It can only list the open tabs, read them and type into them, and only for a paired phone:
 // the phone enters a short code shown on the computer and gets a token of its own.
 // On the computer it is plain http: meant for a network you trust, not for the internet.
-// On a remote server (HEARTH_PUBLIC_URL) there is no listener of its own: the server hands the paths
+// On a remote server (GLARING_PUBLIC_URL) there is no listener of its own: the server hands the paths
 // under /m/ to handle(), behind its https. The pairing takes the place of the passkey login there,
 // and the code to pair is only shown to somebody who is logged in.
 const crypto = require('crypto');

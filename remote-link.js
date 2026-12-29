@@ -1,8 +1,8 @@
-// A paired Hearth server (server-auth.js), seen from this Hearth. Pairing gives a token, which stays
+// A paired Glaring server (server-auth.js), seen from this Glaring. Pairing gives a token, which stays
 // here: the server's UI is shown through a proxy of its own port on this machine, which adds the token
 // to each request. Another port is another origin, so what the server sends can neither read this
-// Hearth's pages nor reach its terminals. The proxy answers only a browser that has its key, which the
-// UI gets from this Hearth.
+// Glaring's pages nor reach its terminals. The proxy answers only a browser that has its key, which the
+// UI gets from this Glaring.
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -15,12 +15,12 @@ const POLL = 2000;
 const CHECK_AGE = 60 * 1000;
 const PAIR_TTL = 10 * 60 * 1000;
 const LOG_MAX = 4000;
-// Only between this Hearth and the browser, or set anew for the server.
+// Only between this Glaring and the browser, or set anew for the server.
 const NOT_FORWARDED = ['cookie', 'host', 'origin', 'referer', 'connection', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto'];
 
 const compareVersions = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
 
-/** file: where the pairing is kept (address, token, port and key of the proxy). version: of this Hearth. */
+/** file: where the pairing is kept (address, token, port and key of the proxy). version: of this Glaring. */
 function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POLL }) {
   let server = null, sockets = new Set();
   let pairing = null; // {url, code, id, expires, timer}
@@ -60,7 +60,7 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
   }
   const json = r => {
     let j;
-    try { j = JSON.parse(r.text); } catch { throw new Error(`This is not a Hearth server (HTTP ${r.status})`); }
+    try { j = JSON.parse(r.text); } catch { throw new Error(`This is not a Glaring server (HTTP ${r.status})`); }
     if (r.status >= 400 || j.error) throw new Error(j.error || 'HTTP ' + r.status);
     return j;
   };
@@ -100,7 +100,7 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
 
   function handle(req, res) {
     const s = load();
-    if (!s.token || !local(req)) return page(res, 403, 'Hearth: no access');
+    if (!s.token || !local(req)) return page(res, 403, 'Glaring: no access');
     const url = new URL(req.url, 'http://localhost');
     // First load: the key from the address becomes a cookie, and the address loses it.
     if (req.method === 'GET' && url.searchParams.get('k') === s.key) {
@@ -108,7 +108,7 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
       res.writeHead(302, { Location: url.pathname + url.search, 'Set-Cookie': `${keyCookie(s)}=${s.key}; Path=/; HttpOnly; SameSite=Strict`, 'Cache-Control': 'no-store' });
       return res.end();
     }
-    if (!hasKey(req, s)) return page(res, 403, 'Hearth: no access');
+    if (!hasKey(req, s)) return page(res, 403, 'Glaring: no access');
     const { lib, options } = forward(req, s);
     const up = lib.request(options, answer => {
       const headers = { ...answer.headers };
@@ -117,7 +117,7 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
         expire();
         return page(res, 401, 'The pairing with this server has ended. Pair again in the settings.');
       }
-      // The server keeps its page out of frames; here this Hearth's window is the one frame.
+      // The server keeps its page out of frames; here this Glaring's window is the one frame.
       delete headers['set-cookie'];
       delete headers['x-frame-options'];
       delete headers['strict-transport-security'];
@@ -209,12 +209,12 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     if (text && !text.includes('://')) text = 'https://' + text;
     let url;
     try { url = publicUrl(text).origin; }
-    catch { throw new Error('Enter the address of your server, e.g. https://hearth.example.ch'); }
+    catch { throw new Error('Enter the address of your server, e.g. https://glaring.example.ch'); }
     cancel();
     error = '';
-    const answer = await ask(url, '/auth/pair/start', { method: 'POST', body: { label: `Hearth (${name})` } });
+    const answer = await ask(url, '/auth/pair/start', { method: 'POST', body: { label: `Glaring (${name})` } });
     // A server from before pairing asks for a login here.
-    if (answer.status === 401) throw new Error('This server cannot be paired yet: update it first (hearth update)');
+    if (answer.status === 401) throw new Error('This server cannot be paired yet: update it first (glaring update)');
     const r = json(answer);
     if (!r.id || !r.code) throw new Error('This server cannot be paired');
     const p = { url, id: r.id, code: r.code, expires: Date.now() + PAIR_TTL };
@@ -245,13 +245,13 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     } catch { checked = { at: Date.now(), reachable: false, version: checked.version }; }
   }
 
-  // `hearth update` on the server: it installs this version and restarts, which ends its terminals.
+  // `glaring update` on the server: it installs this version and restarts, which ends its terminals.
   async function updateServer() {
     const s = load();
     if (!s.token || update.state === 'running') return status();
     update = { state: 'running', log: '' };
     const end = (state, log) => { update = { state, log: log.slice(-LOG_MAX) }; checked.at = 0; };
-    ask(s.url, '/api/exec', { method: 'POST', body: { cmd: `hearth update --ref v${version}` }, token: s.token, timeout: 0 }).then(r => {
+    ask(s.url, '/api/exec', { method: 'POST', body: { cmd: `$(command -v glaring || command -v hearth) update --ref v${version}` }, token: s.token, timeout: 0 }).then(r => {
       // The command's own exit code is the last line when it failed (server.js, /api/exec).
       end(r.status !== 200 || /\n\[(exit \d+|error: [^\]]*)\]\s*$/.test(r.text) ? 'failed' : 'done', r.text);
     }, e => {
@@ -280,14 +280,14 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
       reachable: checked.reachable,
       version,
       serverVersion: checked.version,
-      // 'server': it is behind and can be updated from here; 'local': this Hearth is behind.
+      // 'server': it is behind and can be updated from here; 'local': this Glaring is behind.
       behind: newer > 0 ? 'server' : newer < 0 ? 'local' : '',
       update,
     };
   }
 
   return {
-    /** The server's page is being served: this Hearth keeps itself out of its frames. */
+    /** The server's page is being served: this Glaring keeps itself out of its frames. */
     active: () => !!server,
     status,
     pair,

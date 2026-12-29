@@ -1,5 +1,5 @@
 <script lang="ts">
-	// On the server, after the login: let another Hearth in by the code it shows.
+	// On the server, after the login: let another Glaring in by the code it shows.
 	import { approvePairing } from '#lib/auth.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import LoginCard from '#lib/LoginCard.svelte';

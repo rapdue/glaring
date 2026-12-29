@@ -1,4 +1,4 @@
-// Two real servers: a remote one with a passkey login, and a local Hearth that pairs with it.
+// Two real servers: a remote one with a passkey login, and a local Glaring that pairs with it.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn, execFileSync } = require('child_process');
@@ -18,12 +18,12 @@ let remote, local, cookie, env;
 
 async function start(data, id, extra) {
   const port = await freePort();
-  const e = { ...process.env, PORT: String(port), HOST: '127.0.0.1', HEARTH_DATA: data, HEARTH_ID: id, ...extra(port) };
-  for (const k of ['HEARTH_PUBLIC_URL', 'HEARTH_HOSTS']) if (!(k in extra(port))) delete e[k];
+  const e = { ...process.env, PORT: String(port), HOST: '127.0.0.1', GLARING_DATA: data, GLARING_ID: id, ...extra(port) };
+  for (const k of ['GLARING_PUBLIC_URL', 'GLARING_HOSTS']) if (!(k in extra(port))) delete e[k];
   const child = spawn(process.execPath, [SERVER], { env: e, stdio: ['ignore', 'pipe', 'inherit'] });
   children.push(child);
   await new Promise((resolve, reject) => {
-    child.stdout.on('data', d => { if (String(d).includes('Hearth: http')) resolve(); });
+    child.stdout.on('data', d => { if (String(d).includes('Glaring: http')) resolve(); });
     child.once('exit', code => reject(new Error('server ended: ' + code)));
   });
   return { port, url: `http://localhost:${port}`, env: e };
@@ -49,7 +49,7 @@ before(async () => {
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'hearth'), '#!/bin/sh\necho "$@"\necho Restarting\nsleep 0.3\nkill $PPID\n', { mode: 0o755 });
   fs.writeFileSync(path.join(dirs[0], '.profile'), `PATH="${bin}:$PATH"\n`);
-  remote = await start(dirs[0], 'link-remote', port => ({ HEARTH_PUBLIC_URL: `http://localhost:${port}`, HOME: dirs[0], SHELL: '/bin/sh' }));
+  remote = await start(dirs[0], 'link-remote', port => ({ GLARING_PUBLIC_URL: `http://localhost:${port}`, HOME: dirs[0], SHELL: '/bin/sh' }));
   local = await start(dirs[1], 'link-local', () => ({}));
   env = remote.env;
   const setup = execFileSync(process.execPath, [SERVER, 'setup-link'], { env, encoding: 'utf8' }).match(/\/setup#([\w-]+)/)[1];
@@ -72,7 +72,7 @@ test('pairing needs the code entered by somebody who is logged in', async () => 
   assert.equal((await post(remote, '/auth/pair/approve', { code: 'AAAA-AAAA' }, { cookie })).status, 400);
   assert.equal((await status()).paired, false);
   const ok = await (await post(remote, '/auth/pair/approve', { code: started.pairing.code.toLowerCase() }, { cookie })).json();
-  assert.equal(ok.name, `Hearth (${os.hostname()})`);
+  assert.equal(ok.name, `Glaring (${os.hostname()})`);
   const s = await until(async () => { const v = await status(); return v.paired && v.serverVersion && v; }, 'paired');
   assert.equal(s.serverVersion, VERSION);
   assert.equal(s.behind, '');
@@ -127,7 +127,7 @@ test('the server’s page on the other port does not reach the local terminals',
   assert.equal((await fetch(local.url + '/')).headers.get('x-frame-options'), 'SAMEORIGIN');
 });
 
-test('a paired Hearth cannot change who may log in, and can be removed', async () => {
+test('a paired Glaring cannot change who may log in, and can be removed', async () => {
   const p = await proxy();
   const via = { cookie: p.cookie, origin: p.url };
   for (const route of ['/auth/register/options', '/auth/devices/remove', '/auth/pair/approve'])
@@ -143,7 +143,7 @@ test('a paired Hearth cannot change who may log in, and can be removed', async (
   assert.equal(s.port, 0);
 });
 
-test('forgetting the server logs the paired Hearth out there', async () => {
+test('forgetting the server logs the paired Glaring out there', async () => {
   const { pairing } = await act({ action: 'pair', url: remote.url });
   await post(remote, '/auth/pair/approve', { code: pairing.code }, { cookie });
   await until(async () => (await status()).paired, 'paired again');
@@ -154,7 +154,7 @@ test('forgetting the server logs the paired Hearth out there', async () => {
 });
 
 // Last: it ends the remote server.
-test('updating the server runs `hearth update` with this version there', { skip: process.platform === 'win32' }, async () => {
+test('updating the server runs `glaring update` with this version there', { skip: process.platform === 'win32' }, async () => {
   const { pairing } = await act({ action: 'pair', url: remote.url });
   await post(remote, '/auth/pair/approve', { code: pairing.code }, { cookie });
   await until(async () => (await status()).paired, 'paired');

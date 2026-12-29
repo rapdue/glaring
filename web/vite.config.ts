@@ -6,10 +6,10 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 // `npm run dev` serves the UI with hot reload and passes the API and the terminals on to a running
-// Hearth server: HEARTH_DEV_SERVER (default http://localhost:4467, e.g. `PORT=4467 npm start`).
-const target = process.env.HEARTH_DEV_SERVER || 'http://localhost:4467';
-// Extra host names the dev server answers to, as for the Hearth server (HEARTH_HOSTS, comma list).
-const hosts = (process.env.HEARTH_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean);
+// Glaring server: GLARING_DEV_SERVER (default http://localhost:4467, e.g. `PORT=4467 npm start`).
+const target = process.env.GLARING_DEV_SERVER || 'http://localhost:4467';
+// Extra host names the dev server answers to, as for the Glaring server (GLARING_HOSTS, comma list).
+const hosts = (process.env.GLARING_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean);
 
 export default defineConfig({
 	plugins: [
@@ -25,7 +25,7 @@ export default defineConfig({
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
-			// The language is a Hearth setting, not part of the URL.
+			// The language is a Glaring setting, not part of the URL.
 			strategy: ['globalVariable', 'baseLocale'],
 			emitTsDeclarations: true
 		})

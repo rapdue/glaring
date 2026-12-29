@@ -89,12 +89,12 @@
 	const turnsFmt = (v: number) => t.turns_n({ count: String(v) });
 </script>
 
-<svelte:head><title>{t.analytics_title()} – Hearth</title></svelte:head>
+<svelte:head><title>{t.analytics_title()} – Glaring</title></svelte:head>
 
 <div class="h-full overflow-y-auto bg-background">
 	<header class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel/90 px-5 py-3 backdrop-blur-md">
 		<a href="/" class="mr-1 flex items-center gap-0.5 rounded-md border-r border-line-2 py-1 pr-2.5 pl-1 text-[12.5px] text-dim no-underline transition-colors hover:bg-hover-2 hover:text-foreground" title={t.back_to_hearth()}>
-			<ChevronLeft class="size-[15px]" />Hearth
+			<ChevronLeft class="size-[15px]" />Glaring
 		</a>
 		<h1 class="my-0 mr-auto ml-1 flex items-center gap-2 text-[15px] font-semibold tracking-tight text-foreground">
 			<svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="var(--color-link)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16" /><path d="M7 16v-4" /><path d="M12 16V7" /><path d="M17 16v-7" /></svg>

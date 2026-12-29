@@ -9,11 +9,11 @@
 	if (!settings.get('lang') && navigator.language.startsWith('de')) settings.set('lang', 'de');
 </script>
 
-<svelte:head><title>Hearth · {title}</title></svelte:head>
+<svelte:head><title>Glaring · {title}</title></svelte:head>
 
 <main class="flex min-h-dvh items-center justify-center p-4">
 	<div class="w-full max-w-sm rounded-xl border border-line-2/70 bg-card/80 p-6">
-		<h1 class="text-base font-semibold text-foreground">Hearth</h1>
+		<h1 class="text-base font-semibold text-foreground">Glaring</h1>
 		<p class="mt-0.5 mb-4 text-xs text-dim">{title}</p>
 		{@render children()}
 		{#if error}<p class="mt-3 text-xs text-warn" role="alert">{error}</p>{/if}

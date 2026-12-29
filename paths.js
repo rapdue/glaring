@@ -1,5 +1,5 @@
 // Paths that come from other tools (OpenCode stores forward slashes, Claude Code encodes
-// the project folder into a directory name), turned into paths of the platform Hearth runs on.
+// the project folder into a directory name), turned into paths of the platform Glaring runs on.
 const nativePath = (p, platform = process.platform) =>
   platform === 'win32' ? String(p || '').replace(/\//g, '\\') : String(p || '');
 

@@ -1,4 +1,4 @@
-// The AI coding CLIs Hearth knows: how each looks in the sidebar and how it is recognized in a
+// The AI coding CLIs Glaring knows: how each looks in the sidebar and how it is recognized in a
 // terminal (its output, or the window title it sets).
 
 export const ICONS = {

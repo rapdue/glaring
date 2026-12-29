@@ -1,6 +1,6 @@
 // State of the console page: the open tabs, the sections (folders) of the sidebar, git info per
 // section, running time and notifications. Sections, names, colours and the tab list live in the
-// shared settings (database), so every Hearth window shows the same sidebar.
+// shared settings (database), so every Glaring window shows the same sidebar.
 
 import { get, post } from '#lib/api.js';
 import { AGENT_IDS, HOOK_CLIS, AGENTS, isAgent } from '#lib/agents.js';
@@ -14,11 +14,11 @@ import { embedded, remote, tellParent, type FrameMessage } from './remote.svelte
 import { claimPage, openPageWindow, solo, takenPages } from './windows.svelte.js';
 
 export type Shell = { id: string; name: string; icon: string };
-/** An AI CLI and how to install it; main: one of the five Hearth opens tabs for;
+/** An AI CLI and how to install it; main: one of the five Glaring opens tabs for;
  *  needs 'node': npm is missing (install then sets up Node.js first, or url is the Node.js download). */
 export type AiCli = { cmd: string; name: string; url: string; install: string; installed: boolean; main?: boolean; needs?: 'node' };
 /** Installed and newest version of an AI CLI, and the command that updates it. */
-/** Hearth's own update: newest release; mode auto (installed app: downloads and installs), portable, dev, server. */
+/** Glaring's own update: newest release; mode auto (installed app: downloads and installs), portable, dev, server. */
 export type AppUpdate = { version: string; latest: string; url: string; mode: string; status: string; percent?: number; error?: string; ready?: string };
 /** -1, 0 or 1 for two versions such as 1.2.3. */
 export function cmpVersion(a: string, b: string) {
@@ -77,7 +77,7 @@ class ConsoleStore implements TabHost {
 	#aiPend: Record<string, { kind: string; dir: string; secs: number[] }> = {};
 	#aiStore = true;
 	#onPageHide = () => this.flushAiTime(true);
-	/** Inside a local Hearth: whether that shows this page. */
+	/** Inside a local Glaring: whether that shows this page. */
 	#shown = false;
 	#onFrame = (e: MessageEvent<FrameMessage>) => {
 		if (e.source !== window.parent) return;
@@ -851,7 +851,7 @@ class ConsoleStore implements TabHost {
 			/* keep */
 		}
 	}
-	/** A newer Hearth is out (or downloaded and ready). */
+	/** A newer Glaring is out (or downloaded and ready). */
 	get appOutdated() {
 		const u = this.appUpdate;
 		return !!u && (!!u.ready || (!!u.latest && cmpVersion(u.version, u.latest) < 0));

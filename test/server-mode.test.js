@@ -1,4 +1,4 @@
-// A real server started with HEARTH_PUBLIC_URL: nothing answers without a login.
+// A real server started with GLARING_PUBLIC_URL: nothing answers without a login.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn, execFileSync } = require('child_process');
@@ -18,10 +18,10 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 before(async () => {
   port = await freePort();
   origin = `http://localhost:${port}`;
-  env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', HEARTH_PUBLIC_URL: origin, HEARTH_DATA: data, HEARTH_ID: 'server-mode-test' };
+  env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', GLARING_PUBLIC_URL: origin, GLARING_DATA: data, GLARING_ID: 'server-mode-test' };
   child = spawn(process.execPath, [SERVER], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((resolve, reject) => {
-    child.stdout.on('data', d => { if (String(d).includes('Hearth: http')) resolve(); });
+    child.stdout.on('data', d => { if (String(d).includes('Glaring: http')) resolve(); });
     child.once('exit', code => reject(new Error('server ended: ' + code)));
   });
 });

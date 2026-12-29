@@ -1,3 +1,4 @@
+require('./env');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -7,7 +8,7 @@ const pty = require('node-pty');
 const { WebSocketServer } = require('ws');
 const { createPtySessions, listShells, loginShell, winPowerShell } = require('./pty-sessions');
 const { CLI_VERSIONS, checkVersions } = require('./cli-versions');
-const { openStore, dataDir } = require('./store');
+const { openStore, dataDir, adoptHearthData } = require('./store');
 const { resolvePaths } = require('./local-paths');
 const worktrees = require('./worktrees');
 const { syncHooks, wantedHooks, stateOf, conversationOf } = require('./agent-hooks');
@@ -22,14 +23,14 @@ const { createTunnel } = require('./tunnel');
 const { hostAllowed, originAllowed, fromOtherPort, parseHosts } = require('./hosts');
 const { createAuth } = require('./auth');
 const { createGate } = require('./server-auth');
-const EXTRA_HOSTS = parseHosts(process.env.HEARTH_HOSTS);
+const EXTRA_HOSTS = parseHosts(process.env.GLARING_HOSTS);
 const { listContainers } = require('./containers');
 const { prepareClone } = require('./clone');
 const { nativePath, claudeDirToPath } = require('./paths');
 const WIN = process.platform === 'win32';
 // The desktop app may have been started with an old PATH (tools installed since login): see win-path.js.
 // It is read again (at most every 10 s) before looking for shells and AI CLIs, so a tool installed
-// while Hearth runs is found without a restart. Await it: callers within the 10 s share one read.
+// while Glaring runs is found without a restart. Await it: callers within the 10 s share one read.
 let pathAt = 0, pathRead = Promise.resolve();
 const freshPath = () => {
   if (WIN && Date.now() - pathAt > 10000) { pathAt = Date.now(); pathRead = require('./win-path').refreshWinPath(); }
@@ -40,7 +41,7 @@ const DEFAULT_SHELL = WIN ? 'pwsh' : 'shell';
 const LOCAL_BIN_PATH = `; $b = "$HOME\\.local\\bin"; $u = [Environment]::GetEnvironmentVariable('Path', 'User'); if ((Test-Path $b) -and ";$u;" -notlike "*;$b;*") { [Environment]::SetEnvironmentVariable('Path', ($u.TrimEnd(';') + ";$b"), 'User'); $env:Path += ";$b"; "Added $b to your PATH" }`;
 const hasCmd = cmd => new Promise(r => execFile(WIN ? 'where' : 'which', [cmd], err => r(!err)));
 
-// Hearth's own SQLite file (settings, labels, running time), opened on first use.
+// Glaring's own SQLite file (settings, labels, running time), opened on first use.
 let store = null;
 const getStore = () => (store ||= openStore());
 
@@ -49,7 +50,7 @@ const PORT = process.env.PORT || 4455;
 const HOST = process.env.HOST || '127.0.0.1';
 
 // Set: a server reachable over the network at this address, with passkey login for everything.
-const PUBLIC_URL = process.env.HEARTH_PUBLIC_URL || '';
+const PUBLIC_URL = process.env.GLARING_PUBLIC_URL || '';
 const auth = PUBLIC_URL ? createAuth({ store: getStore(), url: PUBLIC_URL }) : null;
 const gate = auth && createGate({ auth, hookToken: req => hasHookToken(req), onRevoked: () => closeRevoked(), onRemoved: () => mobile.forget() });
 if (auth) EXTRA_HOSTS.push(auth.host);
@@ -125,7 +126,7 @@ function send(res, code, body, type = 'application/json') {
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
 
-// Hearth's own updates. The newest release comes from GitHub (cached for an hour) in every mode;
+// Glaring's own updates. The newest release comes from GitHub (cached for an hour) in every mode;
 // the installed desktop app also registers its updater (electron/main.js), which downloads the new
 // version and installs it on restart. mode: auto (installed app), portable, dev (npm run app), server.
 const RELEASES = 'https://github.com/rapdue/hearth/releases';
@@ -374,7 +375,7 @@ const api = {
     if (!WIN) open(process.platform === 'darwin' ? 'open' : 'xdg-open', [target], { detached: true });
     // Setting "reuse window": reveal.ps1 looks for an Explorer window already showing the folder.
     // Not detached: a detached PowerShell gets no console and quits without doing anything.
-    else if (getStore().getSettings().settings.revealReuse === '1') open('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', path.join(__dirname, 'reveal.ps1').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep)], { windowsHide: true, env: { ...process.env, HEARTH_REVEAL: target } });
+    else if (getStore().getSettings().settings.revealReuse === '1') open('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', path.join(__dirname, 'reveal.ps1').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep)], { windowsHide: true, env: { ...process.env, GLARING_REVEAL: target } });
     // Default, much faster: a new window. Explorer splits its command line at commas, so the path is
     // passed in quotes as it is (a Windows path cannot contain any). No windowsHide: it would open hidden.
     else open('explorer.exe', [`"${target}"`], { windowsVerbatimArguments: true });
@@ -411,7 +412,7 @@ const api = {
   async aiclis() {
     await freshPath();
     const has = hasCmd;
-    // main: one of the five AI CLIs Hearth opens tabs for (the settings list them on their own).
+    // main: one of the five AI CLIs Glaring opens tabs for (the settings list them on their own).
     const main = [
       ['claude', 'Claude Code', 'https://code.claude.com', WIN ? 'irm https://claude.ai/install.ps1 | iex' + LOCAL_BIN_PATH : 'curl -fsSL https://claude.ai/install.sh | bash'],
       ['agy', 'Antigravity (agy)', 'https://antigravity.google', WIN ? 'irm https://antigravity.google/cli/install.ps1 | iex' + LOCAL_BIN_PATH : 'curl -fsSL https://antigravity.google/cli/install.sh | bash'],
@@ -810,8 +811,8 @@ const api = {
 const otherPort = (req, g) => !g.gate && fromOtherPort(req.headers.origin, req.headers.host);
 const handler = async (req, res, g = MAIN) => {
   const { gate, hosts } = g;
-  // Only loopback names (and HEARTH_HOSTS), and no requests sent by other sites' pages.
-  if (!hostAllowed(req.headers.host, hosts) || !originAllowed(req.headers.origin, hosts) || otherPort(req, g)) return send(res, 403, { error: 'Hearth: host not allowed (HEARTH_HOSTS)' });
+  // Only loopback names (and GLARING_HOSTS), and no requests sent by other sites' pages.
+  if (!hostAllowed(req.headers.host, hosts) || !originAllowed(req.headers.origin, hosts) || otherPort(req, g)) return send(res, 403, { error: 'Glaring: host not allowed (GLARING_HOSTS)' });
   const url = new URL(req.url, 'http://localhost');
   // With a paired server its page runs beside this UI: it must not put this one into a frame.
   if (!gate && remoteLink.active()) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -879,17 +880,17 @@ let usageCache = { at: 0, val: { ok: false } };
 let cliVersionCache = { at: 0, val: null };
 let anaCache = { at: 0, val: { ok: false } };
 let sessCache = { at: 0, val: { ok: false, sessions: [] } };
-// The AI CLIs' hooks report here, with a token only Hearth's own terminals know.
+// The AI CLIs' hooks report here, with a token only Glaring's own terminals know.
 const HOOK_TOKEN = require('crypto').randomBytes(24).toString('hex');
 let hookUrl = '';
 const agentStates = new Map();
 const subagents = createSubagents();
-const hasHookToken = req => req.headers['x-hearth-token'] === HOOK_TOKEN;
+const hasHookToken = req => req.headers['x-glaring-token'] === HOOK_TOKEN;
 let mcpUrl = '', mcpFile = '';
 const ptySessions = createPtySessions({
   spawn: pty.spawn,
   startMode: () => getStore().getSettings().settings.shellStart || '',
-  hookEnv: id => (hookUrl ? { HEARTH_TAB: id, HEARTH_HOOK_URL: hookUrl, HEARTH_HOOK_TOKEN: HOOK_TOKEN, HEARTH_MCP_URL: mcpUrl } : {}),
+  hookEnv: id => (hookUrl ? { GLARING_TAB: id, GLARING_HOOK_URL: hookUrl, GLARING_HOOK_TOKEN: HOOK_TOKEN, GLARING_MCP_URL: mcpUrl } : {}),
   mcpConfig: () => mcpFile,
   createMirror,
 });
@@ -923,7 +924,7 @@ function writeMcpConfig() {
     const file = path.join(dataDir(), 'mcp.json');
     fs.writeFileSync(file, JSON.stringify(mcpConfig(), null, 2) + '\n');
     mcpFile = file;
-  } catch (e) { console.error('Hearth: MCP: ' + e.message); }
+  } catch (e) { console.error('Glaring: MCP: ' + e.message); }
 }
 async function agentState(req, res, url) {
   if (req.method !== 'POST' || !hasHookToken(req)) return send(res, 403, { error: 'forbidden' });
@@ -950,8 +951,8 @@ function syncAgentHooks() {
     // Not decided yet: leave the CLIs' configuration alone.
     if (!wanted) return;
     for (const [cli, r] of Object.entries(syncHooks(wanted.want, { scriptDir: path.join(dataDir(), 'hooks'), create: wanted.create })))
-      if (!['on', 'off', 'absent'].includes(r)) console.error(`Hearth: hooks of ${cli}: ${r}`);
-  } catch (e) { console.error('Hearth: hooks: ' + e.message); }
+      if (!['on', 'off', 'absent'].includes(r)) console.error(`Glaring: hooks of ${cli}: ${r}`);
+  } catch (e) { console.error('Glaring: hooks: ' + e.message); }
 }
 const wss = new WebSocketServer({ noServer: true });
 // A login that ended takes its terminals' connections with it (the processes keep running).
@@ -1003,7 +1004,7 @@ wss.on('connection', (ws, req) => {
 // Listeners. The main one (start) may require a token: the desktop app passes one and sets it as
 // cookie in its window, so nothing else on this machine can use the app's server. Browser access
 // (setBrowserAccess) is a second listener without token, opened only on request.
-// SERVER_ID is the server's id (HEARTH_ID, default hearth): it names the list of
+// SERVER_ID is the server's id (GLARING_ID, default hearth: the former name, which saved tabs carry): it names the list of
 // open tabs, and only one server per id may run (lock file, instance.js).
 let TOKEN = null;
 let SERVER_ID = 'hearth';
@@ -1026,7 +1027,7 @@ function listen(srv, port, host, gated, context = MAIN) {
 }
 const server = http.createServer((req, res) => {
   // The hooks and the MCP client have no cookie: they are checked by their own token.
-  if (!hasToken(req) && !(hasHookToken(req) && (req.url === '/api/mcp' || req.url.startsWith('/api/agentstate?')))) return send(res, 403, { error: 'Hearth: no access' });
+  if (!hasToken(req) && !(hasHookToken(req) && (req.url === '/api/mcp' || req.url.startsWith('/api/agentstate?')))) return send(res, 403, { error: 'Glaring: no access' });
   return handler(req, res);
 });
 
@@ -1040,11 +1041,12 @@ function adoptOldTabs(id) {
 
 // Throws {code: 'EHEARTHRUNNING', holder} when a server with this id already runs.
 // app: the desktop app (its port is not reachable without token, so the lock has no port).
-async function start(port = PORT, host = HOST, { token = null, id = process.env.HEARTH_ID || 'hearth', app = false } = {}) {
+async function start(port = PORT, host = HOST, { token = null, id = process.env.GLARING_ID || 'hearth', app = false } = {}) {
   TOKEN = token || null;
   SERVER_ID = id;
+  adoptHearthData();
   const holder = instance.claim(dataDir(), id, { pid: process.pid, port: app ? null : Number(port) || null, app });
-  if (holder) { const e = new Error(`Hearth with the id "${id}" is already running (PID ${holder.pid}${holder.app ? ', desktop app' : ''})`); e.code = 'EHEARTHRUNNING'; e.holder = holder; throw e; }
+  if (holder) { const e = new Error(`Glaring with the id "${id}" is already running (PID ${holder.pid}${holder.app ? ', desktop app' : ''})`); e.code = 'EHEARTHRUNNING'; e.holder = holder; throw e; }
   process.on('exit', () => instance.releaseLock(dataDir(), id, process.pid));
   try {
     await freshPath();
@@ -1092,19 +1094,19 @@ function onBrowserAccess(fn) { browserListeners.add(fn); }
 if (require.main === module) for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
 // `node server.js setup-link`, on the server itself: a link to register a passkey.
 if (require.main === module && process.argv[2] === 'setup-link') {
-  if (!auth) { console.error('Set HEARTH_PUBLIC_URL to the address of this server.'); process.exit(1); }
+  if (!auth) { console.error('Set GLARING_PUBLIC_URL to the address of this server.'); process.exit(1); }
   console.log(`Open this within 15 minutes to register a passkey:\n\n  ${auth.createSetupLink().url}\n`);
   process.exit(0);
 }
 if (require.main === module) start().then(p => {
-  console.log(`Hearth: http://${HOST}:${p} (id ${SERVER_ID})`);
-  if (auth && !auth.passkeys().length) console.log('Hearth: no passkey yet. Register one with: node server.js setup-link');
+  console.log(`Glaring: http://${HOST}:${p} (id ${SERVER_ID})`);
+  if (auth && !auth.passkeys().length) console.log('Glaring: no passkey yet. Register one with: node server.js setup-link');
 }, e => {
   if (e.code !== 'EHEARTHRUNNING') throw e;
   console.error(e.message + '.');
   console.error(e.holder.app
-    ? 'Switch on browser access in the app\'s Settings, or start with another id: HEARTH_ID=<name> (start.ps1 -Id <name>).'
-    : 'Start with another id: HEARTH_ID=<name> (start.ps1 -Id <name>).');
+    ? 'Switch on browser access in the app\'s Settings, or start with another id: GLARING_ID=<name> (start.ps1 -Id <name>).'
+    : 'Start with another id: GLARING_ID=<name> (start.ps1 -Id <name>).');
   process.exit(3);
 });
 module.exports = { start, setBrowserAccess, browserState, onBrowserAccess, setAppUpdater, dataDir: () => dataDir() };

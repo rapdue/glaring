@@ -26,7 +26,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.Locale;
 
-/** A window on the phone page of a Hearth server (mobile.js). Only the address is native. */
+/** A window on the phone page of a Glaring server (mobile.js). Only the address is native. */
 public class MainActivity extends Activity {
     private static final int BACKGROUND = Color.rgb(0x11, 0x12, 0x14);
     private FrameLayout root;
@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private String origin = "";
     /** An address nobody answers at would otherwise stay blank for minutes. */
     private static final int TIMEOUT_MS = 15000;
-    private static final String HINT = "\nLäuft Hearth und ist dort der Handy-Zugriff an? Am PC zu Hause: bist du im selben WLAN?";
+    private static final String HINT = "\nLäuft Glaring und ist dort der Handy-Zugriff an? Am PC zu Hause: bist du im selben WLAN?";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable giveUp;
     private View waiting;
@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
 
     /**
      * "192.168.1.5" -> "http://192.168.1.5:4456" (the computer at home),
-     * "hearth.example.ch" -> "https://hearth.example.ch" (a remote server). A path is dropped.
+     * "glaring.example.ch" -> "https://glaring.example.ch" (a remote server). A path is dropped.
      */
     static String toOrigin(String typed) {
         String a = typed.trim();
@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
         LinearLayout box = column();
 
         TextView text = new TextView(this);
-        text.setText("Adresse von Hearth (Einstellungen → Handy-Zugriff), z. B. 192.168.1.5:4456 oder hearth.example.ch");
+        text.setText("Adresse von Glaring (Einstellungen → Handy-Zugriff), z. B. 192.168.1.5:4456 oder glaring.example.ch");
         text.setTextColor(Color.LTGRAY);
         text.setTextSize(16);
         box.addView(text);
@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true); // the token of the pairing
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " HearthApp");
+        s.setUserAgentString(s.getUserAgentString() + " GlaringApp");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
                 // A remote server without phone access sends on to its passkey login, which cannot
                 // work in here.
                 if (url.startsWith(origin + "/login")) {
-                    showSetup("Dieser Server hat noch keinen Handy-Zugriff. Er braucht Hearth 1.11.0 oder neuer (auf dem Server: hearth update).");
+                    showSetup("Dieser Server hat noch keinen Handy-Zugriff. Er braucht Glaring 1.11.0 oder neuer (auf dem Server: glaring update).");
                 }
                 // Nothing but the phone page is shown here.
                 return !url.startsWith(origin + "/m/");

@@ -17,8 +17,8 @@ function agent(id, meta, text) {
 }
 for (let i = 1; i <= 4; i++) agent('done000' + i, { agentType: 'Explore', description: 'finished ' + i, finished: true }, line('user', 'task ' + i));
 agent('live0001', { agentType: 'general-purpose', description: 'count words' }, line('user', 'Count the words'));
-const hook = event => fetch(process.env.HEARTH_HOOK_URL + '?tab=' + process.env.HEARTH_TAB + '&cli=claude&event=' + event, {
-	method: 'POST', headers: { 'x-hearth-token': process.env.HEARTH_HOOK_TOKEN }, body: JSON.stringify({ session_id: session, agent_id: event.startsWith('Subagent') ? 'live0001' : undefined })
+const hook = event => fetch(process.env.GLARING_HOOK_URL + '?tab=' + process.env.GLARING_TAB + '&cli=claude&event=' + event, {
+	method: 'POST', headers: { 'x-glaring-token': process.env.GLARING_HOOK_TOKEN }, body: JSON.stringify({ session_id: session, agent_id: event.startsWith('Subagent') ? 'live0001' : undefined })
 });
 hook('UserPromptSubmit').then(() => hook('SubagentStart'));
 setTimeout(() => {

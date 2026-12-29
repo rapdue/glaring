@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Settings: pair this Hearth with a server, or remove the pairing.
+	// Settings: pair this Glaring with a server, or remove the pairing.
 	import { t } from '#lib/i18n.svelte.js';
 	import { remote } from './remote.svelte.js';
 	import { btn, desc, lab, row } from './settings-ui.js';
@@ -47,7 +47,7 @@
 				<input
 					bind:value={url}
 					class="h-7 min-w-0 flex-1 rounded-lg border border-line-2/80 bg-field px-2 text-xs text-foreground outline-none focus:border-ring"
-					placeholder="https://hearth.example.ch"
+					placeholder="https://glaring.example.ch"
 					data-remote-url
 				/>
 				<button class={btn} disabled={busy || !url.trim()} data-remote-connect>{t.remote_connect()}</button>

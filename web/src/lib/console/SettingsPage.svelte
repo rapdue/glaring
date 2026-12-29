@@ -353,7 +353,7 @@
 				{:else}
 					{#if u}
 						<section>
-							<div class={head}>Hearth</div>
+							<div class={head}>Glaring</div>
 							<div class={card}>
 								<div class={row} data-app-update={u.mode}>
 									<span class={lab}
@@ -386,7 +386,7 @@
 							</div>
 						</div>
 					</section>
-					{#if settings.env.version}<div class="px-0.5 text-[11px] text-dim-2">Hearth v{settings.env.version}</div>{/if}
+					{#if settings.env.version}<div class="px-0.5 text-[11px] text-dim-2">Glaring v{settings.env.version}</div>{/if}
 				{/if}
 			</div>
 		</div>

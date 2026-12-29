@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The paired server's page, over the whole window: the server's own UI, loaded through the proxy of
-	// this Hearth (remote-link.js). It stays loaded while hidden, so its tabs can tell of news.
+	// this Glaring (remote-link.js). It stays loaded while hidden, so its tabs can tell of news.
 	import { untrack } from 'svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Server from '@lucide/svelte/icons/server';
@@ -106,7 +106,7 @@
 {link.update.log}</pre>
 	{/if}
 	{#key `${origin} ${link.key} ${reloads}`}
-		<!-- No navigation of this window from inside: the server's page is not this Hearth. -->
+		<!-- No navigation of this window from inside: the server's page is not this Glaring. -->
 		<iframe
 			bind:this={frame}
 			class="min-h-0 w-full flex-1 border-0"

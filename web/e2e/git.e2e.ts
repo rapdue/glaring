@@ -23,7 +23,7 @@ test('git view: diff, stage, commit and auto-refresh', async ({ page }) => {
 	await page.locator('[data-commit]').click();
 	await expect(page.locator('[data-graph] [data-h]').first()).toContainText('Second commit');
 
-	// A change made outside Hearth shows up by itself.
+	// A change made outside Glaring shows up by itself.
 	fs.writeFileSync(path.join(dir, 'new.txt'), 'x\n');
 	await expect(page.locator('[data-zone=u] [data-file="new.txt"]')).toBeVisible({ timeout: 10_000 });
 	git('status');

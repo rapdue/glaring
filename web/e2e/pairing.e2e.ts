@@ -7,14 +7,14 @@ import { saveSettings, tempDir, terminalText, typeInTerminal } from './helpers';
 const PORT = (Number(process.env.E2E_PORT) || 4469) + 3;
 const SERVER = `http://localhost:${PORT}`;
 const data = tempDir('paired');
-const env = { ...process.env, PORT: String(PORT), HEARTH_PUBLIC_URL: SERVER, HEARTH_ID: 'e2e-paired', HEARTH_DATA: data,
+const env = { ...process.env, PORT: String(PORT), GLARING_PUBLIC_URL: SERVER, GLARING_ID: 'e2e-paired', GLARING_DATA: data,
 	CLAUDE_CONFIG_DIR: path.join(data, 'claude'), CODEX_HOME: path.join(data, 'codex'), COPILOT_HOME: path.join(data, 'copilot') };
 const root = path.join(process.cwd(), '..');
 let server: ChildProcess;
 
 test.beforeAll(async () => {
 	server = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
-	await new Promise<void>((resolve) => server.stdout!.on('data', (d) => String(d).includes('Hearth: http') && resolve()));
+	await new Promise<void>((resolve) => server.stdout!.on('data', (d) => String(d).includes('Glaring: http') && resolve()));
 });
 test.afterAll(() => void server.kill());
 

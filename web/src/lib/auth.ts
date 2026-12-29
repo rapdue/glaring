@@ -1,9 +1,9 @@
-// Login of a remote Hearth server (/auth/*, see server-auth.js): passkeys.
+// Login of a remote Glaring server (/auth/*, see server-auth.js): passkeys.
 import { startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 
 export type Passkey = { id: string; name: string; created: number; used: number };
 export type LoginSession = { id: string; label: string; passkey: string; created: number; used: number; current: boolean; paired?: boolean };
-/** paired: this login is a paired Hearth, which cannot change who may log in. */
+/** paired: this login is a paired Glaring, which cannot change who may log in. */
 export type Devices = { paired?: boolean; passkeys: Passkey[]; sessions: LoginSession[] };
 
 async function call<T>(path: string, body?: object): Promise<T> {
@@ -16,12 +16,12 @@ async function call<T>(path: string, body?: object): Promise<T> {
 /** "Chrome · Windows": what a browser says about itself, short enough for a list. */
 export function deviceName(ua: string) {
 	const find = (list: [RegExp, string][]) => list.find(([re]) => re.test(ua))?.[1];
-	const browser = find([[/Electron\//, 'Hearth'], [/Edg\w*\//, 'Edge'], [/Firefox\/|FxiOS\//, 'Firefox'], [/Chrome\/|CriOS\//, 'Chrome'], [/Safari\//, 'Safari']]);
+	const browser = find([[/Electron\//, 'Glaring'], [/Edg\w*\//, 'Edge'], [/Firefox\/|FxiOS\//, 'Firefox'], [/Chrome\/|CriOS\//, 'Chrome'], [/Safari\//, 'Safari']]);
 	const system = find([[/Android/, 'Android'], [/iPhone|iPad/, 'iOS'], [/Windows/, 'Windows'], [/Mac OS X/, 'macOS'], [/Linux/, 'Linux']]);
 	return [browser, system].filter(Boolean).join(' · ') || ua.slice(0, 40);
 }
 
-/** A paired Hearth showed this code; returns its name. */
+/** A paired Glaring showed this code; returns its name. */
 export const approvePairing = async (code: string) => (await call<{ name: string }>('pair/approve', { code })).name;
 
 export const setupValid = async (setup: string) => (await call<{ valid: boolean }>('setup', { setup })).valid;
