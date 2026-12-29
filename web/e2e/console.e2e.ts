@@ -190,6 +190,7 @@ test('an AI CLI update runs in its own System section', async ({ page }) => {
 		r.fulfill({ json: { clis: [{ cmd: 'fakecli', version: '1.0.0', latest: '2.0.0', update: 'echo hearth-update-ok', outdated: true }], checkedAt: 0 } }),
 	);
 	await page.goto('/settings');
+	await page.locator('[data-cat=ai]').click();
 	await page.locator('[data-update=fakecli]').click();
 	const sys = page.locator('.grp', { hasText: 'System' });
 	await expect(sys).toHaveCount(1);

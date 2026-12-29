@@ -4,6 +4,7 @@
 	import { get, post } from '#lib/api.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
+	import { btn, desc, field, lab } from './settings-ui.js';
 
 	type Status = {
 		on: boolean;
@@ -46,25 +47,22 @@
 		const timer = setInterval(() => st?.on && load(), 3000);
 		return () => clearInterval(timer);
 	});
-
-	const btn = 'h-7 rounded-lg border border-line-2/80 bg-secondary px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-hover-2';
-	const field = 'h-7 w-full rounded-lg border border-line-2/80 bg-field px-2 font-mono text-xs text-foreground outline-none focus:border-ring';
 </script>
 
 {#if st}
-	<div class="flex flex-col gap-2 px-3 py-2" data-tunnel>
-		<div class="flex items-center gap-2.5">
-			<span class="flex min-w-0 flex-1 flex-col text-[12.5px] text-foreground"
-				>{t.tunnel()}<span class="mt-0.5 text-[11px] text-dim" data-tunnel-state
+	<div class="flex flex-col gap-2 px-4 py-3" data-tunnel>
+		<div class="flex min-h-[36px] items-center gap-4">
+			<span class={lab}
+				>{t.tunnel()}<span class={desc} data-tunnel-state
 					>{#if !st.on}{t.tunnel_desc()}{:else if st.connected}{t.tunnel_connected()} <span class="font-mono select-text">https://{st.hostname}</span>{:else if !st.installed}{t.tunnel_missing()}{:else}{t.connecting()}{/if}{#if st.on && st.error}
 						· <span class="text-err">{st.error}</span>{/if}</span
 				></span
 			>
 			<Switch checked={st.on} disabled={!st.hostname || !st.hasToken} onCheckedChange={(on) => act({ action: on ? 'on' : 'off' })} data-set="tunnel" />
 		</div>
-		<input class={field} placeholder={t.tunnel_hostname()} bind:value={hostname} onchange={() => act({ action: 'save', hostname })} data-tunnel-hostname />
+		<input class="{field} w-full font-mono" placeholder={t.tunnel_hostname()} bind:value={hostname} onchange={() => act({ action: 'save', hostname })} data-tunnel-hostname />
 		<input
-			class={field}
+			class="{field} w-full font-mono"
 			type="password"
 			autocomplete="off"
 			placeholder={st.hasToken ? t.tunnel_token_saved() : t.tunnel_token()}

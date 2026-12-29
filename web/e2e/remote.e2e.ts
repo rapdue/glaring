@@ -43,6 +43,7 @@ test('setup link, passkey login, devices and logout', async ({ page }) => {
 	if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'app.png') });
 
 	await page.goto('/settings');
+	await page.locator('[data-cat=access]').click();
 	await expect(page.locator('[data-passkey]')).toContainText('Test key');
 	await expect(page.locator('[data-session]')).toHaveCount(1);
 	await page.locator('[data-devices]').scrollIntoViewIfNeeded();

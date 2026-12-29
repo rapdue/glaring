@@ -2,6 +2,7 @@
 	// Settings: pair this Hearth with a server, or remove the pairing.
 	import { t } from '#lib/i18n.svelte.js';
 	import { remote } from './remote.svelte.js';
+	import { btn, desc, lab, row } from './settings-ui.js';
 
 	const link = $derived(remote.link);
 	let url = $state('');
@@ -22,11 +23,6 @@
 		}
 		busy = false;
 	}
-
-	const row = 'flex min-h-[40px] flex-wrap items-center gap-2.5 px-3 py-2';
-	const lab = 'flex min-w-0 flex-1 flex-col text-[12.5px] text-foreground';
-	const desc = 'mt-0.5 text-[11px] text-dim';
-	const btn = 'h-7 flex-none rounded-lg border border-line-2/80 bg-secondary px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-hover-2 disabled:opacity-40';
 </script>
 
 {#if link}

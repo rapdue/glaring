@@ -34,6 +34,7 @@ test('pair with a server, work in its terminal, hear of it, and remove it', asyn
 
 	// Here: ask for the pairing; there: enter the code.
 	await page.goto('/settings');
+	await page.locator('[data-cat=access]').click();
 	await page.locator('[data-remote-url]').fill(SERVER);
 	await page.locator('[data-remote-connect]').click();
 	const code = (await page.locator('[data-remote-code]').textContent())!;
@@ -79,6 +80,7 @@ test('pair with a server, work in its terminal, hear of it, and remove it', asyn
 	if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'local.png') });
 
 	await page.goto('/settings');
+	await page.locator('[data-cat=access]').click();
 	page.once('dialog', (d) => d.accept());
 	await page.locator('[data-remote-forget]').click();
 	await expect(page.locator('[data-remote-url]')).toBeVisible();

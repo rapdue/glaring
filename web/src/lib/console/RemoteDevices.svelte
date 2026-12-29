@@ -3,15 +3,11 @@
 	import { onMount } from 'svelte';
 	import { deviceName, devices, logOut, registerPasskey, removeDevice, type Devices } from '#lib/auth.js';
 	import { lang, t } from '#lib/i18n.svelte.js';
+	import { btn, card, head, lab, row } from './settings-ui.js';
 
 	let list = $state<Devices | null>(null);
 	let error = $state('');
 
-	const card = 'divide-y divide-line overflow-hidden rounded-xl border border-line-2/70 bg-card/80';
-	const row = 'flex min-h-[40px] items-center gap-2.5 px-3 py-2';
-	const lab = 'flex min-w-0 flex-1 flex-col text-[12.5px] text-foreground';
-	const head = 'px-1 pb-1.5 text-[10.5px] font-semibold tracking-wider text-dim uppercase';
-	const btn = 'h-7 flex-none rounded-lg border border-line-2/80 bg-secondary px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-hover-2';
 	const when = (ms: number) => new Date(ms).toLocaleString(lang.current, { dateStyle: 'medium', timeStyle: 'short' });
 
 	async function run(action?: () => Promise<unknown>) {

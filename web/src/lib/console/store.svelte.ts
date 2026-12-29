@@ -65,7 +65,7 @@ class ConsoleStore implements TabHost {
 	/** A section being dragged to a new place. */
 	drag = $state({ key: '', over: '', after: false });
 	/** Navigation, provided by the page: sidebar page and git repo go into the URL. */
-	nav: { git: (repo: string) => void } = { git: () => {} };
+	nav: { git: (repo: string) => void; main: () => void } = { git: () => {}, main: () => {} };
 
 	/** Pages shown in a window of their own, as far as this (main) window cares. */
 	detached = $state<string[]>([]);
@@ -536,7 +536,7 @@ class ConsoleStore implements TabHost {
 		}
 		if (!keepView) {
 			remote.show(false);
-			this.hideGit();
+			this.nav.main();
 			this.filesDir = '';
 		}
 		this.act = id;
@@ -818,7 +818,7 @@ class ConsoleStore implements TabHost {
 		if (this.gitRepo) this.nav.git('');
 	}
 	showFiles(dir: string) {
-		this.hideGit();
+		this.nav.main();
 		this.filesDir = dir;
 	}
 

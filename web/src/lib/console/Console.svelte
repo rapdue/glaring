@@ -47,8 +47,8 @@
 	import PageBar from './PageBar.svelte';
 	import { solo } from './windows.svelte.js';
 
-	// The console: sidebar (sections and tabs, or a page: folders, history, settings) and the main
-	// area (terminal, git view or file view). The sidebar page is the path, the git view ?git=<repo>.
+	// The console: sidebar (sections and tabs, or a page: folders, history) and the main area
+	// (terminal, git view, file view or settings). The page is the path, the git view ?git=<repo>.
 	type SidePage = '' | 'folders' | 'history' | 'settings';
 	const sidePage = $derived((page.url.pathname.replace(/^\/+|\/+$/g, '') || '') as SidePage);
 	const gitParam = $derived((page.url.searchParams.get('git') || page.url.searchParams.get('repo') || '').trim());
@@ -75,7 +75,9 @@
 		if (u !== page.url.pathname + page.url.search) goto(u, { reset: false });
 	};
 	const toggle = (p: SidePage) => go(sidePage === p ? '' : p, con.gitRepo);
-	con.nav = { git: (repo) => go(sidePage, repo) };
+	// Settings take the main area: showing a tab, its files or its changes leaves them.
+	const behind = () => (sidePage === 'settings' ? '' : sidePage);
+	con.nav = { git: (repo) => go(behind(), repo), main: () => go(behind(), '') };
 
 	// The URL drives the git view. A repo given in the link Hearth was opened with gets a section;
 	// looking at a repo later (e.g. a click in the folders view) leaves the sidebar as it is.
@@ -100,7 +102,7 @@
 	});
 	const keys = $derived(groups.map((g) => g.key));
 	const allCol = $derived(keys.length > 0 && keys.every((k) => con.collapsed.has(k)));
-	const view = $derived(con.gitRepo ? 'git' : con.filesDir ? 'files' : !con.cur ? 'empty' : con.cur.ask && con.askOpen === con.cur.ask.id ? 'ask' : subagents.open?.tab === con.cur.id ? 'sub' : 'term');
+	const view = $derived(sidePage === 'settings' ? 'settings' : con.gitRepo ? 'git' : con.filesDir ? 'files' : !con.cur ? 'empty' : con.cur.ask && con.askOpen === con.cur.ask.id ? 'ask' : subagents.open?.tab === con.cur.id ? 'sub' : 'term');
 	// Codex runs Hearth's hooks only once they are trusted: said in its tab until one has reported.
 	const codexHint = $derived(
 		view === 'term' &&
@@ -289,8 +291,6 @@
 			<HistoryPage onback={() => go('', con.gitRepo)} />
 		{:else if sidePage === 'folders'}
 			<FoldersPage onback={() => go('', con.gitRepo)} />
-		{:else if sidePage === 'settings'}
-			<SettingsPage onback={() => go('', con.gitRepo)} bind:sideW />
 		{:else}
 			<div class="flex flex-none items-center gap-1.5 px-2.5 pt-2 pb-2">
 				<div class="relative min-w-0 flex-1">
@@ -369,6 +369,9 @@
 			}}
 			data-wrap
 		></div>
+		{#if view === 'settings'}
+			<SettingsPage onback={() => go('', con.gitRepo)} bind:sideW />
+		{/if}
 		{#if view === 'ask' && con.cur}
 			{#key con.cur.id}
 				<AskView tab={con.cur} />
