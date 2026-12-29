@@ -96,7 +96,7 @@ test('through the tunnel everything needs a passkey; the local window does not',
   // The phone app: /m/ with its pairing instead of the passkey, only while phone access is on.
   const phone = body => ask(port, '/api/mobileact', { method: 'POST', body }).then(r => r.json());
   assert.equal((await through('/m/')).status, 404);
-  await phone({ action: 'on', port: tunnelPort + 1 });
+  assert.equal((await phone({ action: 'on', port: await freePort() })).on, true);
   assert.equal((await through('/m/')).status, 200);
   assert.equal((await ask(port, '/api/mobile')).json().tunnel, HOST);
   assert.equal((await through('/m/tabs')).status, 401);
