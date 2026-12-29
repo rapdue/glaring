@@ -29,5 +29,5 @@ Limits to know:
 ## Reporting a problem
 
 Please do not open a public issue for a security problem. Use
-[GitHub's private vulnerability reporting](https://github.com/rapdue/hearth/security/advisories/new)
+[GitHub's private vulnerability reporting](https://github.com/rapdue/glaring/security/advisories/new)
 instead. You will get an answer within a few days.

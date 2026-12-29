@@ -16,7 +16,7 @@
 #   --ref REF        branch or tag (newest release tag)
 set -euo pipefail
 
-DOMAIN='' CADDY=1 LISTEN=127.0.0.1 PORT=4455 TLS='' REPO=https://github.com/rapdue/hearth.git REF=''
+DOMAIN='' CADDY=1 LISTEN=127.0.0.1 PORT=4455 TLS='' REPO=https://github.com/rapdue/glaring.git REF=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN=$2; shift 2 ;;

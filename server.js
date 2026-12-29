@@ -129,13 +129,13 @@ function send(res, code, body, type = 'application/json') {
 // Glaring's own updates. The newest release comes from GitHub (cached for an hour) in every mode;
 // the installed desktop app also registers its updater (electron/main.js), which downloads the new
 // version and installs it on restart. mode: auto (installed app), portable, dev (npm run app), server.
-const RELEASES = 'https://github.com/rapdue/hearth/releases';
+const RELEASES = 'https://github.com/rapdue/glaring/releases';
 let appUpdater = null;
 let releaseCache = { at: 0, val: '' };
 async function latestRelease(force) {
   if (!force && releaseCache.at > Date.now() - 3600e3) return releaseCache.val;
   try {
-    const r = await fetch('https://api.github.com/repos/rapdue/hearth/releases/latest', { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
+    const r = await fetch('https://api.github.com/repos/rapdue/glaring/releases/latest', { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
     if (r.ok) releaseCache = { at: Date.now(), val: String((await r.json()).tag_name || '').replace(/^v/, '') };
   } catch {}
   return releaseCache.val;

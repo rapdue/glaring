@@ -13,13 +13,13 @@
     "electron",
     "xterm"
   ],
-  "homepage": "https://github.com/rapdue/hearth#readme",
+  "homepage": "https://github.com/rapdue/glaring#readme",
   "bugs": {
-    "url": "https://github.com/rapdue/hearth/issues"
+    "url": "https://github.com/rapdue/glaring/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rapdue/hearth.git"
+    "url": "git+https://github.com/rapdue/glaring.git"
   },
   "license": "MIT",
   "author": "rapdue",
@@ -112,7 +112,7 @@
       {
         "provider": "github",
         "owner": "rapdue",
-        "repo": "hearth",
+        "repo": "glaring",
         "releaseType": "draft"
       }
     ],

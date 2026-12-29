@@ -76,10 +76,10 @@ browser tab, and comes back after a restart.
 
 | | Download |
 | --- | --- |
-| Windows installer | [Glaring-Setup.exe](https://github.com/rapdue/hearth/releases/latest/download/Glaring-Setup.exe) |
-| Windows portable | [Glaring-portable.exe](https://github.com/rapdue/hearth/releases/latest/download/Glaring-portable.exe) |
-| Linux AppImage | [Glaring.AppImage](https://github.com/rapdue/hearth/releases/latest/download/Glaring.AppImage) |
-| Linux .deb | [all releases](https://github.com/rapdue/hearth/releases) |
+| Windows installer | [Glaring-Setup.exe](https://github.com/rapdue/glaring/releases/latest/download/Glaring-Setup.exe) |
+| Windows portable | [Glaring-portable.exe](https://github.com/rapdue/glaring/releases/latest/download/Glaring-portable.exe) |
+| Linux AppImage | [Glaring.AppImage](https://github.com/rapdue/glaring/releases/latest/download/Glaring.AppImage) |
+| Linux .deb | [all releases](https://github.com/rapdue/glaring/releases) |
 
 The Windows installer installs per user (no admin rights). The installed app and the AppImage
 **update themselves**: a new release downloads in the background and installs when you quit
@@ -97,8 +97,8 @@ The installers are not code-signed yet, so Windows SmartScreen asks once before 
 Needs [Node.js](https://nodejs.org) 22.13 or newer (24 recommended) and git.
 
 ```sh
-git clone https://github.com/rapdue/hearth.git
-cd hearth
+git clone https://github.com/rapdue/glaring.git
+cd glaring
 npm install
 npm run web:build    # the user interface (SvelteKit), once and after changes to web/
 npm start            # http://localhost:4455
@@ -123,7 +123,7 @@ Ubuntu 24.04 server (2 vCPU and 4 GB RAM are a sensible minimum) and a host name
 points at it. On the server, as root:
 
 ```sh
-d=$(mktemp -d) && git clone https://github.com/rapdue/hearth.git "$d" && bash "$d/install/linux.sh" --domain glaring.example.ch
+d=$(mktemp -d) && git clone https://github.com/rapdue/glaring.git "$d" && bash "$d/install/linux.sh" --domain glaring.example.ch
 ```
 
 Always clone into a new folder like this: a fixed path in `/tmp` could be prepared by a program on
