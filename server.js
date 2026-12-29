@@ -360,6 +360,35 @@ const api = {
         (err, stdout, stderr) => resolve({ ok: !err, cmd: 'git ' + args.join(' '), output: ((stdout || '') + (stderr || '')).trim() || (err ? err.message : 'OK') }));
     });
   },
+  // Who a commit in this repository is made as, per field: the value in use, whether it is set in
+  // the repository itself, and what it would inherit (git's global or system settings) without that.
+  async gitauthor(q) {
+    const read = async key => {
+      let out = '';
+      try { out = await git(q.repo, ['config', '--show-scope', '--get-all', key]); }
+      catch (e) { if (e.message.trim() && !/^Command failed/.test(e.message)) throw e; } // exit 1: not set
+      const all = out.split(/\r?\n/).filter(Boolean).map(l => ({ scope: l.slice(0, l.indexOf('\t')), value: l.slice(l.indexOf('\t') + 1) }));
+      const own = v => v.scope === 'local' || v.scope === 'worktree';
+      const used = all[all.length - 1];
+      return { value: used?.value || '', own: !!used && own(used), inherited: all.filter(v => !own(v)).pop()?.value || '' };
+    };
+    await git(q.repo, ['rev-parse', '--git-dir']);
+    const [name, email] = await Promise.all([read('user.name'), read('user.email')]);
+    return { name, email };
+  },
+  // Sets the repository's own name and email; an empty one is removed, so it is inherited again.
+  async setgitauthor(q) {
+    for (const [key, v] of [['user.name', q.name], ['user.email', q.email]]) {
+      const value = String(v || '').trim();
+      if (value) await git(q.repo, ['config', '--local', '--replace-all', key, value]);
+      else {
+        // --unset-all fails when there is nothing to remove.
+        const set = await git(q.repo, ['config', '--local', '--get-all', key]).then(() => true, () => false);
+        if (set) await git(q.repo, ['config', '--local', '--unset-all', key]);
+      }
+    }
+    return { ok: true };
+  },
   async commit(q) {
     const msg = (q.message || '').trim();
     if (!msg) throw new Error('Commit message missing');
@@ -876,7 +905,7 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);

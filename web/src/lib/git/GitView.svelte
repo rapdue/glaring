@@ -9,6 +9,7 @@
 	import { t } from '#lib/i18n.svelte.js';
 	import { settings } from '#lib/settings.svelte.js';
 	import DiffView from './DiffView.svelte';
+	import GitAuthor from './GitAuthor.svelte';
 	import { aheadBehind, laneColor, laneX, layout, rowPaths, ROW_H, type Commit, type GraphRow } from './graph.js';
 	import type { DiffMode } from './diff.js';
 
@@ -388,6 +389,7 @@
 							{:else}
 								<div class="text-xs text-err">{t.no_upstream_long()}</div>
 							{/if}
+							{#key repo}<GitAuthor {repo} />{/key}
 							{#if gout}<pre class="mt-2 mb-0 max-h-[120px] overflow-auto rounded-lg border border-line bg-background px-2.5 py-2 font-mono text-[11px] whitespace-pre-wrap text-foreground/80">{gout}</pre>{/if}
 						</div>
 					{/if}
