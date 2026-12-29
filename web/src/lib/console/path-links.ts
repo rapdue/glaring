@@ -1,9 +1,10 @@
-// Local paths in the terminal's text open on click: a folder in the file manager, a file in VS Code.
+// Local paths in the terminal's text open on click: a folder in the file manager, a Windows program or installer starts
+// (after asking), any other file opens in VS Code.
 // Which of the candidates exist, the server tells.
 
 import type { IBufferCell, ILink, Terminal } from '@xterm/xterm';
 import { post } from '#lib/api.js';
-import { openInEditor, revealPath } from './actions.js';
+import { openInEditor, revealPath, runFile } from './actions.js';
 
 export type PathCandidate = { path: string; line: number; start: number; end: number };
 type Found = { path: string; dir: boolean } | null;
@@ -27,6 +28,9 @@ export function pathCandidates(text: string): PathCandidate[] {
 	}
 	return out.slice(0, 50);
 }
+
+/** A resolved Windows path (with its drive) of something that runs: an .exe or an .msi. */
+export const isProgram = (path: string) => /^[a-z]:.*\.(exe|msi)$/i.test(path);
 
 // The line a row belongs to, over its wrapped rows, with the cell of every character.
 function lineAt(term: Terminal, y: number) {
@@ -70,7 +74,7 @@ export function linkPaths(term: Terminal, folders: () => string[]) {
 						links.push({
 							text: text.slice(c.start, c.end),
 							range: { start: { x: from.x, y: from.y }, end: { x: to.x + to.width - 1, y: to.y } },
-							activate: () => void (hit.dir ? revealPath(hit.path) : openInEditor(hit.path, c.line))
+							activate: () => void (hit.dir ? revealPath(hit.path) : isProgram(hit.path) ? runFile(hit.path) : openInEditor(hit.path, c.line))
 						});
 					});
 					callback(links);

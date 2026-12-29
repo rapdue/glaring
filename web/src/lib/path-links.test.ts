@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pathCandidates } from './console/path-links';
+import { isProgram, pathCandidates } from './console/path-links';
 
 const paths = (text: string) => pathCandidates(text).map((c) => (c.line ? `${c.path}@${c.line}` : c.path));
 
@@ -12,5 +12,12 @@ describe('pathCandidates', () => {
 
 	it('leaves words, URLs and network paths', () => {
 		expect(paths('just some words. https://example.invalid/a.html \\\\host\\share\\a / ..')).toEqual([]);
+	});
+});
+
+describe('isProgram', () => {
+	it('takes a Windows .exe or .msi, nothing else', () => {
+		expect(['C:\\work\\dist\\Setup.exe', 'd:/x/a.MSI'].every(isProgram)).toBe(true);
+		expect(['C:\\a.exe.txt', 'C:\\a.js', '/usr/bin/tool.exe'].some(isProgram)).toBe(false);
 	});
 });

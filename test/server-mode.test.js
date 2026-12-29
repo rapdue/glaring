@@ -163,7 +163,7 @@ test('other origins are refused, also sibling subdomains and other ports', async
 
 test('what only makes sense on a desktop is switched off', async () => {
   const { cookie } = await enrol();
-  for (const name of ['reveal', 'openeditor', 'browseraccess', 'appupdateact'])
+  for (const name of ['reveal', 'openeditor', 'runfile', 'browseraccess', 'appupdateact'])
     assert.equal((await post('/api/' + name, { path: data, on: true }, { cookie })).status, 403, name);
 });
 

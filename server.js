@@ -57,7 +57,7 @@ if (auth) EXTRA_HOSTS.push(auth.host);
 // What a listener lets in: the server's own, or the tunnel's (tunnel.js) with a login and host of its own.
 const MAIN = { gate, hosts: EXTRA_HOSTS };
 // Open folders or programs on the desktop of the machine, or open the server to the machine's network.
-const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'resolvepaths', 'browseraccess', 'appupdateact', 'remote', 'remoteact', 'tunnel', 'tunnelact']);
+const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'runfile', 'resolvepaths', 'browseraccess', 'appupdateact', 'remote', 'remoteact', 'tunnel', 'tunnelact']);
 // Not through the tunnel: they open this computer to its network.
 const NOT_THROUGH_TUNNEL = new Set(['mobile', 'mobileact']);
 
@@ -385,6 +385,15 @@ const api = {
     // Default, much faster: a new window. Explorer splits its command line at commas, so the path is
     // passed in quotes as it is (a Windows path cannot contain any). No windowsHide: it would open hidden.
     else open('explorer.exe', [`"${target}"`], { windowsVerbatimArguments: true });
+    return { ok: true };
+  },
+  // Starts a program or an installer as a double click in Explorer would (Explorer asks for admin
+  // rights and shows SmartScreen itself). Windows only; the UI asks before it calls this.
+  async runfile(q) {
+    const target = path.resolve(String(q.path || ''));
+    if (!WIN || !/\.(exe|msi)$/i.test(target) || !fs.existsSync(target) || !fs.statSync(target).isFile()) throw new Error('Not a program: ' + target);
+    // As in reveal: quoted and verbatim, Explorer splits its command line at commas.
+    spawn('explorer.exe', [`"${target}"`], { stdio: 'ignore', windowsVerbatimArguments: true }).on('error', () => {}).unref();
     return { ok: true };
   },
   // Opens a file (optionally at a line) in VS Code via its vscode:// link, handed to the OS
@@ -852,7 +861,7 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);

@@ -11,6 +11,7 @@
 	"parent_folder": "Übergeordneter Ordner",
 	"open_in_explorer": "Im Explorer öffnen",
 	"open_in_vscode": "In VS Code öffnen",
+	"run_file_confirm": "Dieses Programm ausführen?\n\n{path}",
 	"open_in_vscode_line": "In VS Code öffnen (Zeile {line})",
 	"open_folder_in_vscode": "Ordner in VS Code öffnen",
 	"show_files": "Dateien anzeigen",

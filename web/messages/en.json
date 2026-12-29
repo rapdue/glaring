@@ -11,6 +11,7 @@
 	"parent_folder": "Parent folder",
 	"open_in_explorer": "Open in Explorer",
 	"open_in_vscode": "Open in VS Code",
+	"run_file_confirm": "Run this program?\n\n{path}",
 	"open_in_vscode_line": "Open in VS Code (line {line})",
 	"open_folder_in_vscode": "Open the folder in VS Code",
 	"show_files": "Show files",
