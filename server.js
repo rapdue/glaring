@@ -149,6 +149,8 @@ function systemDir() {
   return d;
 }
 
+const versionOf = buf => require('crypto').createHash('sha1').update(buf).digest('hex');
+
 const api = {
   async appupdate(q) {
     const latest = await latestRelease(q.refresh === '1');
@@ -236,8 +238,21 @@ const api = {
       const buf = Buffer.alloc(Math.min(st.size, LIMIT));
       fs.readSync(fd, buf, 0, buf.length, 0);
       if (buf.subarray(0, 8000).includes(0)) return { path: p, size: st.size, binary: true };
-      return { path: p, size: st.size, text: buf.toString('utf8'), truncated: st.size > LIMIT };
+      const text = buf.toString('utf8'), truncated = st.size > LIMIT;
+      // Only what survives the round trip through a string is edited: a whole file of valid UTF-8.
+      return { path: p, size: st.size, text, truncated, editable: !truncated && Buffer.from(text).equals(buf), version: versionOf(buf) };
     } finally { fs.closeSync(fd); }
+  },
+  // Writes a file from the file view. An agent may have changed it since it was read: then nothing
+  // is written and the UI asks (force overwrites).
+  async savefile(q) {
+    if (!q.path || typeof q.text !== 'string') throw new Error('Path and text missing');
+    const p = path.resolve(String(q.path));
+    const cur = fs.existsSync(p) ? fs.readFileSync(p) : null;
+    if (!q.force && (!cur || versionOf(cur) !== q.version)) return { conflict: true };
+    const buf = Buffer.from(q.text);
+    fs.writeFileSync(p, buf);
+    return { version: versionOf(buf), size: buf.length };
   },
   async browse(q) {
     if (!q.path) {
@@ -861,11 +876,12 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
       if (mutating) {
+        req.setEncoding('utf8');
         let body = ''; for await (const ch of req) body += ch;
         params = JSON.parse(body || '{}');
       }

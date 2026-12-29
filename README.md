@@ -64,8 +64,9 @@ browser tab, and comes back after a restart.
   A file opens at its first change.
 - **Folder view.** Browse folders; repositories show their changes (green: clean and pushed), compose projects their
   Podman or Docker containers, with links to their web addresses.
-- **File view.** All files of a section with a preview; open files or folders in VS Code or the
-  file manager.
+- **File view.** All files of a section; a text file opens in an editor with syntax colours.
+  Ctrl+S saves, and a file an agent changed meanwhile is not overwritten without asking. Files and
+  folders also open in VS Code or the file manager.
 - **Remote server.** Run it on your own Linux server, behind a passkey login.
 - **Setup guide.** A new installation walks you through language and theme, the AI CLIs to install,
   status hooks and notifications, and the default folder, with the recommended choices marked. Every

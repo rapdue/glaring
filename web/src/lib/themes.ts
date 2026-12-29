@@ -1,6 +1,6 @@
 import type { ITheme } from '@xterm/xterm';
 
-export const THEME_IDS = ['slate', 'matrix', 'obsidian', 'nord', 'tokyo', 'mocha'] as const;
+export const THEME_IDS = ['slate', 'matrix', 'obsidian', 'nord', 'tokyo', 'mocha', 'macchiato'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export type ThemeDef = {
@@ -177,6 +177,34 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
 			brightMagenta: '#d8bdfa',
 			brightCyan: '#aae9df',
 			brightWhite: '#eef1fc'
+		}
+	},
+	macchiato: {
+		id: 'macchiato',
+		name: 'Catppuccin Macchiato',
+		swatches: ['#24273a', '#2a2d42', '#c6a0f6'],
+		xterm: {
+			background: '#24273a',
+			foreground: '#cad3f5',
+			cursor: '#f4dbd6',
+			cursorAccent: '#24273a',
+			selectionBackground: 'rgba(198, 160, 246, 0.26)',
+			black: '#494d64',
+			red: '#ed8796',
+			green: '#a6da95',
+			yellow: '#eed49f',
+			blue: '#8aadf4',
+			magenta: '#f5bde6',
+			cyan: '#8bd5ca',
+			white: '#b8c0e0',
+			brightBlack: '#6e738d',
+			brightRed: '#f0a0ac',
+			brightGreen: '#bbe3ad',
+			brightYellow: '#f3e0b8',
+			brightBlue: '#a6c1f7',
+			brightMagenta: '#f8d0ee',
+			brightCyan: '#a7dfd7',
+			brightWhite: '#cad3f5'
 		}
 	}
 };

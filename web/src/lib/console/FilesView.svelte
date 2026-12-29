@@ -8,11 +8,12 @@
 	import { t } from '#lib/i18n.svelte.js';
 	import { fmtSize, fmtTime } from '#lib/format.js';
 	import { openInEditor, revealPath } from './actions.js';
+	import { drafts } from './drafts.svelte.js';
 
-	// File view of a section: every folder and file, with a text preview.
+	// File view of a section: every folder and file; a text file opens in an editor.
 	type Entry = { name: string; dir: boolean; size?: number; mtime?: number };
 	type Listing = { path: string; parent: string; sep?: string; entries: Entry[] };
-	type Preview = { path: string; name: string; size?: number; truncated?: boolean; binary?: boolean; text?: string; error?: string; loading?: boolean };
+	type Preview = { path: string; name: string; size?: number; truncated?: boolean; binary?: boolean; editable?: boolean; version?: string; text?: string; error?: string; loading?: boolean };
 	let { dir, onclose }: { dir: string; onclose: () => void } = $props();
 
 	let list = $state<Listing | null>(null);
@@ -64,7 +65,7 @@
 	});
 
 	function onkey(e: KeyboardEvent) {
-		if (e.key === 'Escape' && !(e.target as HTMLElement).closest?.('input,textarea,.xterm')) onclose();
+		if (e.key === 'Escape' && !(e.target as HTMLElement).closest?.('input,textarea,.xterm,.cm-editor')) onclose();
 	}
 </script>
 
@@ -100,6 +101,7 @@
 					>
 						{#if e.dir}<Folder class="size-3.5 flex-none fill-[#fbbf24]/80 text-[#fbbf24]" />{:else}<File class="size-3.5 flex-none text-dim" />{/if}
 						<span class="min-w-0 flex-1 truncate {e.dir ? 'font-medium text-foreground' : 'text-foreground/85'}">{e.name}</span>
+						{#if drafts.has(join(list!.path, e.name))}<span class="size-1.5 flex-none rounded-full bg-warn" title={t.editor_unsaved()} data-unsaved></span>{/if}
 						<span class="w-16 flex-none text-right font-mono text-[11px] text-dim tabular-nums">{e.dir ? '' : fmtSize(e.size)}</span>
 						<span class="w-[120px] flex-none text-right font-mono text-[11px] text-dim-2 tabular-nums">{fmtTime(e.mtime)}</span>
 					</button>
@@ -124,7 +126,16 @@
 				{#if prev.binary}
 					<div class="m-auto text-[13px] text-dim-2">{t.binary_no_preview()}</div>
 				{:else}
-					<pre class="m-0 min-h-0 flex-1 overflow-auto bg-background p-4 font-mono text-xs leading-relaxed text-foreground/90">{prev.text}</pre>
+					<!-- Loaded with the first file: the editor costs nothing until then. -->
+					{#await import('./FileEditor.svelte')}
+						<div class="m-auto text-[13px] text-dim-2">{t.loading()}</div>
+					{:then { default: FileEditor }}
+						{#key prev}
+							<FileEditor path={prev.path} name={prev.name} text={prev.text ?? ''} version={prev.version ?? ''} editable={!!prev.editable} />
+						{/key}
+					{:catch}
+						<pre class="m-0 min-h-0 flex-1 overflow-auto bg-background p-4 font-mono text-xs leading-relaxed text-foreground/90">{prev.text}</pre>
+					{/await}
 				{/if}
 			{/if}
 		</div>
