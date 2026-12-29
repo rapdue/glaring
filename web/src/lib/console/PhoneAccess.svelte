@@ -7,7 +7,7 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { btn, desc, field, lab } from './settings-ui.js';
 
-	type Status = { on: boolean; port: number; error: string; devices: number; code: string; addresses: string[] };
+	type Status = { on: boolean; port: number; error: string; devices: number; code: string; addresses: string[]; tunnel?: string };
 	let st = $state<Status | null>(null);
 	let port = $state('');
 
@@ -16,7 +16,8 @@
 		st = s;
 	}
 	const load = () => get<Status>('mobile').then(take, () => {});
-	const act = (action: 'on' | 'off' | 'pair' | 'forget', p = +port) => post<Status>('mobileact', { action, port: p }).then(take, () => {});
+	// The answer to a change does not carry the tunnel's address: read again.
+	const act = (action: 'on' | 'off' | 'pair' | 'forget', p = +port) => post<Status>('mobileact', { action, port: p }).then(take, () => {}).then(load);
 
 	onMount(() => {
 		load();
@@ -52,6 +53,9 @@
 		</div>
 		{#if st.on}
 			<span class="text-[11px] text-dim">{settings.env.remote ? t.phone_remote_warning() : t.phone_warning()}</span>
+			{#if st.tunnel}
+				<span class="text-[11px] text-dim" data-phone-tunnel>{t.phone_tunnel()} <span class="font-mono text-foreground select-text">{st.tunnel}</span>. {t.phone_remote_warning()}</span>
+			{/if}
 			<div class="flex flex-wrap items-center gap-2 text-[11px] text-dim">
 				<button type="button" class={btn} onclick={() => act('pair')} data-phone-pair>{t.phone_pair()}</button>
 				{#if st.code}

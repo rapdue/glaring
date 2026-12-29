@@ -5,6 +5,8 @@
 // On a remote server (GLARING_PUBLIC_URL) there is no listener of its own: the server hands the paths
 // under /m/ to handle(), behind its https. The pairing takes the place of the passkey login there,
 // and the code to pair is only shown to somebody who is logged in.
+// A computer with a Cloudflare Tunnel (tunnel.js) serves /m/ through it in the same way, while phone
+// access is on; the code is shown on the computer only.
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
@@ -172,15 +174,16 @@ function createMobile({ file, tabs, sessions, now = Date.now, host = '0.0.0.0', 
     return sessions.write(id, '\r');
   }
 
-  async function handle(req, res) {
+  // tunnel: the request came through the Cloudflare Tunnel.
+  async function handle(req, res, { tunnel = false } = {}) {
     const reply = (code, value) => {
       res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
       res.end(JSON.stringify(value));
     };
-    // A remote server has checked the host name itself.
-    if (!remote && !hostOk(req.headers.host, [os.hostname().toLowerCase(), os.hostname().toLowerCase() + '.local'])) return reply(403, { error: 'host not allowed' });
-    if (remote && !load().on) return reply(404, { error: 'phone access is off' });
-    if (remote.startsWith('https:')) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    // A remote server and the tunnel have checked the host name themselves.
+    if (!remote && !tunnel && !hostOk(req.headers.host, [os.hostname().toLowerCase(), os.hostname().toLowerCase() + '.local'])) return reply(403, { error: 'host not allowed' });
+    if ((remote || tunnel) && !load().on) return reply(404, { error: 'phone access is off' });
+    if (tunnel || remote.startsWith('https:')) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
     const url = new URL(req.url, 'http://localhost');
     // The page asks for everything relative to itself, so it works under /m/ and alone.
     if (url.pathname === '/m') { res.writeHead(302, { Location: '/m/' }); return res.end(); }

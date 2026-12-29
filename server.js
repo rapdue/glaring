@@ -196,7 +196,11 @@ const api = {
     if (p.action === 'forget') return tunnel.forget();
     throw new Error('Unknown action');
   },
-  mobile() { return mobile.status(); },
+  // tunnel: the address for the app from anywhere, when the Cloudflare Tunnel is on.
+  mobile() {
+    const status = mobile.status(), { on, hostname } = tunnel.status();
+    return { ...status, tunnel: status.on && on && hostname ? hostname : '' };
+  },
   // on/off (with the port), pair (show a code for a new phone), forget (unpair all).
   async mobileact(p) {
     if (p.action === 'pair') return mobile.startPairing();
@@ -817,7 +821,8 @@ const handler = async (req, res, g = MAIN) => {
   // With a paired server its page runs beside this UI: it must not put this one into a frame.
   if (!gate && remoteLink.active()) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   // The phone's paths have their own login, the pairing (mobile.js).
-  if (gate && g === MAIN && (url.pathname === '/m' || url.pathname.startsWith('/m/'))) return mobile.handle(req, res).catch(() => res.destroy());
+  // Also through the tunnel (g is not MAIN there).
+  if (gate && (url.pathname === '/m' || url.pathname.startsWith('/m/'))) return mobile.handle(req, res, { tunnel: g !== MAIN }).catch(() => res.destroy());
   if (gate && gate.handle(req, res, url)) return;
   if (url.pathname === '/api/agentstate') return agentState(req, res, url);
   if (url.pathname === '/api/mcp') return hasHookToken(req) ? mcp(req, res) : send(res, 403, { error: 'forbidden' });

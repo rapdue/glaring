@@ -146,6 +146,7 @@
 	"close_quit": "Quit the app",
 	"close_tray": "Keep running in the tray",
 	"phone_address": "Address for the app:",
+	"phone_tunnel": "From anywhere, through the tunnel, enter in the app:",
 	"phone_remote_warning": "A paired phone can type into your terminals without a passkey.",
 	"phone_access": "Phone access",
 	"phone_off": "Off",

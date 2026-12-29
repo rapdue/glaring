@@ -200,7 +200,10 @@ Reach the Glaring on your computer from another one, with a browser only. No por
 3. In Glaring: **Settings → Cloudflare Tunnel**, enter the host name and the tunnel token, switch it on.
 4. **Passkey link**: open it within 15 minutes on the other computer and register a passkey.
 
-Everything that comes through the tunnel needs that passkey, with or without Cloudflare Access.
+The phone app reaches your computer through the tunnel too: switch on **Phone access**, and enter the
+host name in the app, then the code from **Show code**. A paired phone needs no passkey.
+
+Everything else that comes through the tunnel needs that passkey, with or without Cloudflare Access.
 Whoever has it can run commands on your computer. Glaring must be running; a server with
 `GLARING_PUBLIC_URL` does not need this.
 

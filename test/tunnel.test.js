@@ -93,6 +93,22 @@ test('through the tunnel everything needs a passkey; the local window does not',
   // What opens or reconfigures the computer itself stays on the computer.
   for (const url of ['/api/tunnel', '/api/mobile', '/api/browseraccess']) assert.equal((await through(url, { headers: { cookie } })).status, 403, url);
 
+  // The phone app: /m/ with its pairing instead of the passkey, only while phone access is on.
+  const phone = body => ask(port, '/api/mobileact', { method: 'POST', body }).then(r => r.json());
+  assert.equal((await through('/m/')).status, 404);
+  await phone({ action: 'on', port: tunnelPort + 1 });
+  assert.equal((await through('/m/')).status, 200);
+  assert.equal((await ask(port, '/api/mobile')).json().tunnel, HOST);
+  assert.equal((await through('/m/tabs')).status, 401);
+  const { code } = await phone({ action: 'pair' });
+  const { token } = (await through('/m/pair', { method: 'POST', body: { code } })).json();
+  const tabs = () => through('/m/tabs', { headers: { authorization: 'Bearer ' + token } });
+  assert.equal((await tabs()).status, 200);
+  // The pairing opens nothing but /m/.
+  assert.equal((await through('/api/settings', { headers: { authorization: 'Bearer ' + token } })).status, 401);
+  await phone({ action: 'off' });
+  assert.equal((await tabs()).status, 404);
+
   assert.equal((await local({ action: 'forget' })).passkeys, 0);
   assert.equal((await through('/api/settings', { headers: { cookie } })).status, 401);
   await local({ action: 'off' });

@@ -146,6 +146,7 @@
 	"close_quit": "App beenden",
 	"close_tray": "Im Tray weiterlaufen",
 	"phone_address": "Adresse für die App:",
+	"phone_tunnel": "Von überall, durch den Tunnel, in der App eingeben:",
 	"phone_remote_warning": "Ein gekoppeltes Handy kann ohne Passkey in deine Terminals schreiben.",
 	"phone_access": "Handy-Zugriff",
 	"phone_off": "Aus",
