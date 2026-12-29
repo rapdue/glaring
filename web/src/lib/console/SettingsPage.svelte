@@ -19,6 +19,7 @@
 	import PhoneAccess from './PhoneAccess.svelte';
 	import TunnelAccess from './TunnelAccess.svelte';
 	import LinkedServer from './LinkedServer.svelte';
+	import { remote } from './remote.svelte.js';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -71,6 +72,10 @@
 	let cat = $state(lastCat);
 	$effect(() => {
 		lastCat = cat;
+	});
+	// The machine switcher leads to the servers.
+	$effect(() => {
+		if (remote.manage) cat = 'access';
 	});
 	// Updates waiting in a category: a dot beside its name.
 	const dot = (id: string) => (id === 'about' && con.appOutdated) || (id === 'ai' && !!con.outdatedClis);

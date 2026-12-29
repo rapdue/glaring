@@ -1,32 +1,41 @@
-// The paired Glaring server. In the local window: its state, and whether its page is shown (the
-// server's own UI in a frame, RemoteView.svelte). In that frame: what is told to the window around it.
+// The machines: this computer and the paired Glaring servers. In the local window: their state, and
+// which one is shown (a server's own UI in a frame, RemoteView.svelte). In such a frame: what is told
+// to the window around it.
 
 import { get, post } from '#lib/api.js';
 
-export type RemoteLink = {
+export type RemoteServer = {
+	id: string;
 	url: string;
 	paired: boolean;
 	expired: boolean;
 	/** The proxy on this machine the frame loads from, and its key (0 / '' when not paired). */
 	port: number;
 	key: string;
-	pairing: { code: string; url: string } | null;
-	error: string;
 	reachable: boolean;
-	version: string;
 	serverVersion: string;
 	/** Which of the two has the older version. */
 	behind: '' | 'server' | 'local';
 	update: { state: '' | 'running' | 'done' | 'failed'; log: string };
 };
 
-/** This window is the server's page inside a local Glaring. */
+export type RemoteState = {
+	servers: RemoteServer[];
+	pairing: { code: string; url: string } | null;
+	error: string;
+	version: string;
+};
+
+/** What a machine has to tell: a tab that needs the user, one that runs, finished ones not looked at. */
+export type Signals = { unseen: number; working: boolean; needs: boolean };
+
+/** This window is a server's page inside a local Glaring. */
 export const embedded = typeof window !== 'undefined' && window.parent !== window;
 
 /** Messages between the two windows, both ways. */
 export type FrameMessage =
 	| { hearth: 'ready' }
-	| { hearth: 'state'; unseen: number; working: boolean; needs: boolean }
+	| ({ hearth: 'state' } & Signals)
 	| { hearth: 'notify'; tab: string; title: string; body: string }
 	| { hearth: 'shown'; shown: boolean }
 	| { hearth: 'open'; tab: string };
@@ -37,43 +46,69 @@ export const tellParent = (m: FrameMessage) => {
 	if (embedded) window.parent.postMessage(m, '*');
 };
 
-class Remote {
-	link = $state<RemoteLink | null>(null);
-	#open = $state(typeof localStorage !== 'undefined' && localStorage.consoleRemote === '1');
-	/** Tabs on the server with something new, and whether one is running. */
-	unseen = $state(0);
-	working = $state(false);
-	needs = $state(false);
+const hostOf = (url: string) => {
+	try {
+		return new URL(url).host;
+	} catch {
+		return url;
+	}
+};
+/** The first label of the host name; an IP address stays whole. */
+const shortOf = (url: string) => {
+	const host = hostOf(url);
+	return /^[\d.]+(:\d+)?$|^\[/.test(host) ? host : host.split('.')[0];
+};
 
-	/** The server's page is in front. */
+class Remote {
+	state = $state<RemoteState | null>(null);
+	/** The server chosen to be shown, '' for this computer. Kept until the next choice. */
+	#chosen = $state((typeof localStorage !== 'undefined' && localStorage.consoleRemote) || '');
+	/** Per server, as its page tells. */
+	signals = $state<Record<string, Signals>>({});
+	/** Set to open the settings of the servers: 'add' goes to the address of a new one. */
+	manage = $state<'' | 'add' | 'manage'>('');
+
+	get servers() {
+		return this.state?.servers || [];
+	}
+	get paired() {
+		return this.servers.filter((s) => s.paired);
+	}
+	/** The server in front, '' for this computer. */
+	get current() {
+		return this.paired.some((s) => s.id === this.#chosen) ? this.#chosen : '';
+	}
+	/** A server's page is in front. */
 	get open() {
-		return this.#open && !!this.link?.paired;
+		return !!this.current;
 	}
-	show(v: boolean) {
-		this.#open = v;
-		localStorage.consoleRemote = v ? '1' : '';
+	show(id: string) {
+		this.#chosen = id;
+		localStorage.consoleRemote = id;
 	}
-	get host() {
-		try {
-			return new URL(this.link!.url).host;
-		} catch {
-			return this.link?.url || '';
-		}
+	host(s: RemoteServer) {
+		return hostOf(s.url);
+	}
+	/** Short, unless two servers would then be named alike. */
+	name(s: RemoteServer) {
+		const short = shortOf(s.url);
+		return this.servers.some((o) => o.id !== s.id && shortOf(o.url) === short) ? hostOf(s.url) : short;
+	}
+	get unseen() {
+		return this.paired.reduce((n, s) => n + (this.signals[s.id]?.unseen || 0), 0);
 	}
 	async load(refresh = false) {
 		try {
-			this.link = await get<RemoteLink>('remote', refresh ? { refresh: '1' } : {});
+			this.state = await get<RemoteState>('remote', refresh ? { refresh: '1' } : {});
 		} catch {
 			/* keep */
 		}
 	}
-	async act(action: 'pair' | 'cancel' | 'forget' | 'update', url = '') {
-		this.link = await post<RemoteLink>('remoteact', { action, url });
-		if (action === 'forget') {
-			this.show(false);
-			this.unseen = 0;
-			this.working = false;
-			this.needs = false;
+	async act(action: 'pair' | 'cancel' | 'forget' | 'update', arg: { url?: string; id?: string } = {}) {
+		this.state = await post<RemoteState>('remoteact', { action, ...arg });
+		if (action === 'forget' && arg.id) {
+			if (this.#chosen === arg.id) this.show('');
+			delete this.signals[arg.id];
 		}
 	}
 }

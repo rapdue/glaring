@@ -29,6 +29,7 @@
 	import RemoteView from './RemoteView.svelte';
 	import { embedded, remote, tellParent } from './remote.svelte.js';
 	import { menu } from './menu.svelte.js';
+	import MachineSwitcher from './MachineSwitcher.svelte';
 	import AgentIcon from './AgentIcon.svelte';
 	import Sections from './Sections.svelte';
 	import Menus from './Menus.svelte';
@@ -75,6 +76,12 @@
 		if (u !== page.url.pathname + page.url.search) goto(u, { reset: false });
 	};
 	const toggle = (p: SidePage) => go(sidePage === p ? '' : p, con.gitRepo);
+	// Machines can be paired: not on a server, not in a server's page here, not in a page window.
+	const machines = $derived(!embedded && !settings.env.remote && !solo);
+	function manageMachines(what: 'add' | 'manage') {
+		remote.manage = what;
+		go('settings', con.gitRepo);
+	}
 	// Settings take the main area: showing a tab, its files or its changes leaves them.
 	const behind = () => (sidePage === 'settings' ? '' : sidePage);
 	con.nav = { git: (repo) => go(behind(), repo), main: () => go(behind(), '') };
@@ -188,7 +195,7 @@
 	// An image pasted into the page goes to the active terminal as a file path.
 	function onPaste(e: ClipboardEvent) {
 		const tab = con.cur;
-		if (!tab || !e.clipboardData?.items || view !== 'term') return;
+		if (!tab || remote.open || !e.clipboardData?.items || view !== 'term') return;
 		for (const it of e.clipboardData.items) {
 			if (it.type.startsWith('image/')) {
 				e.preventDefault();
@@ -214,7 +221,7 @@
 			e.stopPropagation();
 			con.answerHooks('later');
 		} else if (e.key === 'Escape' && logoOpen) logoOpen = false;
-		else if (e.key === 'Escape' && sidePage && !(e.target as HTMLElement).closest?.('.xterm,[data-gitview]')) {
+		else if (e.key === 'Escape' && sidePage && !(e.target as HTMLElement).closest?.('.xterm,[data-gitview],[data-machine-menu]')) {
 			e.preventDefault();
 			go('', con.gitRepo);
 		}
@@ -250,7 +257,8 @@
 <svelte:document onpastecapture={onPaste} />
 <svelte:head><title>{unseen ? `(${unseen}) ` : ''}{soloName ? soloName + ' – Glaring' : 'Glaring'}</title></svelte:head>
 
-<div class="flex h-full {dragging ? 'cursor-col-resize select-none' : ''}">
+<!-- Under a server's page nothing here takes the focus. -->
+<div class="flex h-full {dragging ? 'cursor-col-resize select-none' : ''}" inert={remote.open}>
 	<aside class="flex w-[270px] min-w-[190px] flex-none flex-col border-r border-line bg-panel" style:width={sideW || undefined} data-side>
 		<div class="flex flex-none items-center gap-0.5 border-b border-line/80 px-2.5 pt-2.5 pb-2">
 			<button class="group mr-auto flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13.5px] font-semibold tracking-tight text-foreground transition-colors hover:bg-hover/80" title="Glaring" onclick={() => (logoOpen = true)}>
@@ -319,6 +327,9 @@
 			<Sections {groups} bind:query />
 		{/if}
 		<UsageBox />
+		{#if machines}
+			<div class="flex-none border-t border-line p-1.5"><MachineSwitcher onmanage={manageMachines} /></div>
+		{/if}
 	</aside>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div class="w-1 flex-none cursor-col-resize transition-colors hover:bg-blue/70 {dragging ? 'bg-blue' : ''}" title={t.drag_resize()} role="separator" aria-orientation="vertical" onmousedown={startResize} ondblclick={() => (sideW = '')} data-split></div>
@@ -410,4 +421,4 @@
 	</button>
 {/if}
 
-{#if remote.link?.paired && remote.link.port && !solo}<RemoteView />{/if}
+{#if machines && remote.paired.length}<RemoteView onmanage={manageMachines} />{/if}

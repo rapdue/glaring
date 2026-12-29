@@ -1,8 +1,8 @@
-// A paired Glaring server (server-auth.js), seen from this Glaring. Pairing gives a token, which stays
-// here: the server's UI is shown through a proxy of its own port on this machine, which adds the token
-// to each request. Another port is another origin, so what the server sends can neither read this
-// Glaring's pages nor reach its terminals. The proxy answers only a browser that has its key, which the
-// UI gets from this Glaring.
+// Paired Glaring servers (server-auth.js), seen from this Glaring. Pairing gives a token, which stays
+// here: a server's UI is shown through a proxy with a port of its own on this machine, which adds the
+// token to each request. Another port is another origin, so what a server sends can neither read this
+// Glaring's pages nor reach its terminals, nor those of another paired server. Each proxy answers only
+// a browser that has its key, which the UI gets from this Glaring.
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -20,16 +20,31 @@ const NOT_FORWARDED = ['cookie', 'host', 'origin', 'referer', 'connection', 'x-f
 
 const compareVersions = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
 
-/** file: where the pairing is kept (address, token, port and key of the proxy). version: of this Glaring. */
+/** file: where the pairings are kept (per server: address, token, port and key of its proxy). version: of this Glaring. */
 function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POLL }) {
-  let server = null, sockets = new Set();
+  const proxies = new Map(); // id -> {server, sockets}
+  const states = new Map(); // id -> {checked, update}
   let pairing = null; // {url, code, id, expires, timer}
   let error = '';
-  let checked = { at: 0, reachable: false, version: '' };
-  let update = { state: '', log: '' };
 
-  const load = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { return {}; } };
-  const save = s => fs.writeFileSync(file, JSON.stringify(s, null, 2) + '\n', { mode: 0o600 });
+  // {servers: [{id, url, token, key, port, expired}]}. Up to 2.0 the file held one server without a
+  // list: it keeps its token, port and key, and gets the id the UI remembers as "shown" ('1').
+  function load() {
+    let j;
+    try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return []; }
+    if (Array.isArray(j?.servers)) return j.servers;
+    return j?.url ? [{ id: '1', ...j }] : [];
+  }
+  function save(servers) {
+    if (!servers.length) return fs.rmSync(file, { force: true });
+    fs.writeFileSync(file, JSON.stringify({ servers }, null, 2) + '\n', { mode: 0o600 });
+  }
+  const find = id => load().find(s => s.id === id);
+  const replace = s => save(load().map(x => (x.id === s.id ? s : x)));
+  const stateOf = id => {
+    if (!states.has(id)) states.set(id, { checked: { at: 0, reachable: false, version: '' }, update: { state: '', log: '' } });
+    return states.get(id);
+  };
   // The name of the server's login cookie (server-auth.js).
   const loginCookie = s => `${s.url.startsWith('https:') ? '__Host-hearth_s' : 'hearth_s'}=${s.token}`;
 
@@ -66,18 +81,21 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
   };
 
   // The server no longer knows the token: removed there, or unused for 30 days.
-  function expire() {
-    const s = load();
-    if (!s.token) return;
-    save({ url: s.url, port: s.port, expired: true });
-    close();
+  function expire(id) {
+    const s = find(id);
+    if (!s?.token) return;
+    replace({ id, url: s.url, port: s.port, expired: true });
+    close(id);
   }
 
   // ---- the proxy ----
   const keyCookie = s => `hearth_link_${s.port}`;
   const hasKey = (req, s) => (req.headers.cookie || '').split(/;\s*/).includes(`${keyCookie(s)}=${s.key}`);
-  // Loopback names only (DNS rebinding), and only requests of the proxy's own pages.
-  const local = req => hostAllowed(req.headers.host) && (!req.headers.origin || req.headers.origin === 'http://' + req.headers.host);
+  // Loopback names only (DNS rebinding), and only requests of the proxy's own pages. Another port is
+  // the same site, so the key's cookie goes along with requests of another paired server's page: apart
+  // from loading the frame, the browser must say it is the same origin (or say nothing).
+  const local = req => hostAllowed(req.headers.host) && (!req.headers.origin || req.headers.origin === 'http://' + req.headers.host)
+    && (req.headers['sec-fetch-site'] !== 'same-site' || req.headers['sec-fetch-mode'] === 'navigate');
 
   function forward(req, s, extra = {}) {
     const headers = { ...req.headers };
@@ -98,9 +116,9 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     res.end(`<!doctype html><meta charset="utf-8"><body style="font:14px system-ui;background:#1e1e1e;color:#ccc;padding:24px">${text}`);
   }
 
-  function handle(req, res) {
-    const s = load();
-    if (!s.token || !local(req)) return page(res, 403, 'Glaring: no access');
+  function handle(id, req, res) {
+    const s = find(id);
+    if (!s?.token || !local(req)) return page(res, 403, 'Glaring: no access');
     const url = new URL(req.url, 'http://localhost');
     // First load: the key from the address becomes a cookie, and the address loses it.
     if (req.method === 'GET' && url.searchParams.get('k') === s.key) {
@@ -114,11 +132,13 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
       const headers = { ...answer.headers };
       if (answer.statusCode === 401 || (answer.statusCode === 302 && String(headers.location).startsWith('/login'))) {
         answer.resume();
-        expire();
+        expire(id);
         return page(res, 401, 'The pairing with this server has ended. Pair again in the settings.');
       }
       // The server keeps its page out of frames; here this Glaring's window is the one frame.
       delete headers['set-cookie'];
+      // It would clear the cookies of every port of this host, this Glaring's too.
+      delete headers['clear-site-data'];
       delete headers['x-frame-options'];
       delete headers['strict-transport-security'];
       headers['content-security-policy'] = "frame-ancestors 'self' http://localhost:* http://127.0.0.1:*";
@@ -131,13 +151,15 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
   }
 
   // Terminals: the upgrade is passed on, then the two connections are joined.
-  function upgrade(req, socket, head) {
-    const s = load();
-    if (!s.token || !local(req) || !hasKey(req, s)) return socket.destroy();
+  function upgrade(id, req, socket, head) {
+    const s = find(id);
+    if (!s?.token || !local(req) || !hasKey(req, s)) return socket.destroy();
     const { lib, options } = forward(req, s, { connection: 'Upgrade' });
     const up = lib.request(options);
     socket.on('error', () => up.destroy());
     up.on('upgrade', (answer, remote, remoteHead) => {
+      const sockets = proxies.get(id)?.sockets;
+      if (!sockets) { remote.destroy(); return socket.destroy(); }
       sockets.add(remote);
       const lines = [`HTTP/1.1 101 Switching Protocols`];
       for (let i = 0; i < answer.rawHeaders.length; i += 2) if (!/^set-cookie$/i.test(answer.rawHeaders[i])) lines.push(`${answer.rawHeaders[i]}: ${answer.rawHeaders[i + 1]}`);
@@ -153,29 +175,39 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     up.end();
   }
 
-  function close() {
-    const srv = server;
-    server = null;
-    for (const s of sockets) s.destroy();
-    sockets = new Set();
-    if (srv) { srv.close(); srv.closeAllConnections(); }
+  function close(id) {
+    const p = proxies.get(id);
+    if (!p) return;
+    proxies.delete(id);
+    for (const s of p.sockets) s.destroy();
+    p.server.close();
+    p.server.closeAllConnections();
   }
 
   // The same port as before when it is free: the server's UI keeps what it stored in the browser.
-  async function open() {
-    if (server || !load().token) return;
+  // Never the port of another paired server: its page would then be of the same origin.
+  async function open(id) {
+    if (proxies.has(id) || !find(id)?.token) return;
+    const sockets = new Set();
     const listen = port => new Promise((resolve, reject) => {
-      const srv = http.createServer(handle);
-      srv.on('upgrade', upgrade);
+      const srv = http.createServer((req, res) => handle(id, req, res));
+      srv.on('upgrade', (req, socket, head) => upgrade(id, req, socket, head));
       srv.on('connection', x => { sockets.add(x); x.on('close', () => sockets.delete(x)); });
       srv.once('error', reject);
       srv.listen(port, '127.0.0.1', () => { srv.off('error', reject); resolve(srv); });
     });
-    const s = load();
-    const srv = await listen(s.port || 0).catch(() => listen(0));
-    if (server) return srv.close();
-    server = srv;
-    save({ ...load(), port: srv.address().port });
+    const taken = () => new Set(load().filter(x => x.id !== id).map(x => x.port));
+    const wanted = find(id).port;
+    let srv = await listen(wanted && !taken().has(wanted) ? wanted : 0).catch(() => listen(0));
+    while (taken().has(srv.address().port)) {
+      const other = await listen(0);
+      srv.close();
+      srv = other;
+    }
+    const s = find(id);
+    if (proxies.has(id) || !s?.token) return srv.close();
+    proxies.set(id, { server: srv, sockets });
+    replace({ ...s, port: srv.address().port });
   }
 
   // ---- pairing ----
@@ -193,11 +225,16 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     if (pairing !== p) return;
     if (answer.token) {
       pairing = null;
-      save({ url: p.url, token: answer.token, key: crypto.randomBytes(24).toString('base64url'), port: load().port });
-      checked = { at: 0, reachable: false, version: '' };
-      update = { state: '', log: '' };
-      await open();
-      await check();
+      // A server paired before keeps its place and port, with a new token and key.
+      const servers = load(), at = servers.findIndex(x => x.url === p.url), old = servers[at];
+      const s = { id: old?.id || crypto.randomBytes(6).toString('hex'), url: p.url, token: answer.token, key: crypto.randomBytes(24).toString('base64url'), port: old?.port };
+      if (old) servers[at] = s; else servers.push(s);
+      save(servers);
+      states.delete(s.id);
+      // The login it replaces must not stay in the server's list.
+      if (old?.token && old.token !== s.token) logout(old);
+      await open(s.id);
+      await check(s.id);
     } else if (!answer.waiting || Date.now() > p.expires) {
       pairing = null;
       error = 'The code has expired';
@@ -223,34 +260,40 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     return status();
   }
 
-  async function forget() {
-    cancel();
-    const s = load();
-    close();
-    fs.rmSync(file, { force: true });
+  // Takes the token out of the server's list too; without a connection it expires there.
+  const logout = s => ask(s.url, '/auth/logout', { method: 'POST', body: {}, token: s.token }).catch(() => {});
+
+  async function forget(id) {
+    const s = find(id);
+    if (!s) return status();
+    if (pairing?.url === s.url) cancel();
+    close(id);
+    states.delete(id);
+    save(load().filter(x => x.id !== id));
     error = '';
-    // Takes the token out of the server's list too; without a connection it expires there.
-    if (s.token) await ask(s.url, '/auth/logout', { method: 'POST', body: {}, token: s.token }).catch(() => {});
+    if (s.token) await logout(s);
     return status();
   }
 
-  // ---- the server's state ----
-  async function check() {
-    const s = load();
-    if (!s.token) return;
+  // ---- the servers' state ----
+  async function check(id) {
+    const s = find(id);
+    if (!s?.token) return;
+    const state = stateOf(id);
     try {
       const r = await ask(s.url, '/api/settings', { token: s.token, timeout: 8000 });
-      if (r.status === 401) return expire();
-      checked = { at: Date.now(), reachable: true, version: String(json(r).env?.version || '') };
-    } catch { checked = { at: Date.now(), reachable: false, version: checked.version }; }
+      if (r.status === 401) return expire(id);
+      state.checked = { at: Date.now(), reachable: true, version: String(json(r).env?.version || '') };
+    } catch { state.checked = { at: Date.now(), reachable: false, version: state.checked.version }; }
   }
 
   // `glaring update` on the server: it installs this version and restarts, which ends its terminals.
-  async function updateServer() {
-    const s = load();
-    if (!s.token || update.state === 'running') return status();
-    update = { state: 'running', log: '' };
-    const end = (state, log) => { update = { state, log: log.slice(-LOG_MAX) }; checked.at = 0; };
+  async function updateServer(id) {
+    const s = find(id);
+    if (!s?.token || stateOf(id).update.state === 'running') return status();
+    const state = stateOf(id);
+    state.update = { state: 'running', log: '' };
+    const end = (result, log) => { state.update = { state: result, log: log.slice(-LOG_MAX) }; state.checked.at = 0; };
     ask(s.url, '/api/exec', { method: 'POST', body: { cmd: `$(command -v glaring || command -v hearth) update --ref v${version}` }, token: s.token, timeout: 0 }).then(r => {
       // The command's own exit code is the last line when it failed (server.js, /api/exec).
       end(r.status !== 200 || /\n\[(exit \d+|error: [^\]]*)\]\s*$/.test(r.text) ? 'failed' : 'done', r.text);
@@ -261,24 +304,24 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     return status();
   }
 
-  function status(refresh = false) {
-    const s = load();
-    if (s.token && (refresh || Date.now() - checked.at > CHECK_AGE)) {
-      checked.at = Date.now();
-      check();
+  function describe(s, refresh) {
+    const state = stateOf(s.id);
+    if (s.token && (refresh || Date.now() - state.checked.at > CHECK_AGE)) {
+      state.checked.at = Date.now();
+      check(s.id);
     }
+    const { checked, update } = state;
     const newer = checked.version ? compareVersions(version, checked.version) : 0;
+    const proxy = proxies.get(s.id);
     return {
-      url: s.url || '',
+      id: s.id,
+      url: s.url,
       paired: !!s.token,
       expired: !!s.expired,
       // Where the UI loads the server's page from, on the host name it was opened with.
-      port: server ? server.address().port : 0,
-      key: server ? s.key : '',
-      pairing: pairing ? { code: pairing.code, url: pairing.url + '/pair' } : null,
-      error,
+      port: proxy ? proxy.server.address().port : 0,
+      key: proxy ? s.key : '',
       reachable: checked.reachable,
-      version,
       serverVersion: checked.version,
       // 'server': it is behind and can be updated from here; 'local': this Glaring is behind.
       behind: newer > 0 ? 'server' : newer < 0 ? 'local' : '',
@@ -286,17 +329,25 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     };
   }
 
+  function status(refresh = false) {
+    return {
+      servers: load().map(s => describe(s, refresh)),
+      pairing: pairing ? { code: pairing.code, url: pairing.url + '/pair' } : null,
+      error,
+      version,
+    };
+  }
+
   return {
-    /** The server's page is being served: this Glaring keeps itself out of its frames. */
-    active: () => !!server,
+    /** A server's page is being served: this Glaring keeps itself out of its frames. */
+    active: () => proxies.size > 0,
     status,
     pair,
     cancel,
     forget,
-    check,
     update: updateServer,
-    restore: () => open().then(check).catch(e => { error = e.message; }),
-    close() { cancel(); close(); },
+    restore: () => Promise.all(load().map(s => open(s.id).then(() => check(s.id)).catch(e => { error = e.message; }))),
+    close() { cancel(); for (const id of [...proxies.keys()]) close(id); },
   };
 }
 
