@@ -15,6 +15,7 @@
 	import InlineEdit from './InlineEdit.svelte';
 	import Worktree from './Worktree.svelte';
 	import TabCard from './TabCard.svelte';
+	import AgentIcon from './AgentIcon.svelte';
 	import SubagentList from './SubagentList.svelte';
 	import { revealPath } from './actions.js';
 
@@ -28,6 +29,8 @@
 	const col = $derived(con.collapsed.has(g.key));
 	const work = $derived([g, ...g.kids].some((x) => x.list.some((tab) => tab.working)));
 	const gi = $derived(con.ginfo[g.key]);
+	// Folded up, a section shows its tabs (and those of its worktrees) as a row of logos.
+	const tabs = $derived([g, ...g.kids].flatMap((x) => x.list));
 
 	// Git info only for the sections one sees: asked on showing and then every 10 s.
 	const cwd = $derived(g.cwd);
@@ -115,6 +118,17 @@
 		</span>
 		<button class="flex size-5 flex-none cursor-pointer items-center justify-center rounded-md text-dim opacity-60 transition-all group-hover/gh:opacity-100 focus-visible:opacity-100 hover:bg-blue/20 hover:text-link" title={t.new_tab_here()} onclick={(e) => (e.stopPropagation(), menu.toggle({ type: 'new', cwd: g.cwd, anchor: e.currentTarget }))} data-add><Plus class="size-3.5" /></button>
 	</div>
+	{#if col && tabs.length}
+		<div class="flex flex-wrap items-center gap-1 px-2.5 pb-2" data-fold-icons>
+			{#each tabs as tab (tab.id)}
+				<button class="relative flex size-5 cursor-pointer items-center justify-center rounded transition-colors hover:bg-hover-2" title={tab.title} aria-label={tab.title} onclick={() => con.selectTab(tab.id)} data-fold-tab={tab.id}>
+					<AgentIcon kind={tab.kind} size={14} plain muted />
+					{#if tab.working || tab.attention || tab.unread}<span class="absolute -right-0.5 -bottom-0.5 size-[7px] rounded-full {tab.working ? 'animate-pulse bg-warn' : tab.attention ? (tab.attention.state === 'error' ? 'bg-err' : 'bg-warn') : 'bg-link'}"></span>{/if}
+				</button>
+			{/each}
+		</div>
+	{/if}
+	{#if !col}
 	<div class="group/path flex items-center gap-0.5 overflow-hidden px-2.5 pb-1 font-mono text-[10.5px] whitespace-nowrap text-dim-2">
 		<button class="mr-auto min-w-0 cursor-pointer truncate text-left transition-colors hover:text-link hover:underline" title={t.show_files()} onclick={() => con.showFiles(g.cwd)} data-files>{g.cwd}</button>
 		<button class={gpi} title={t.show_files()} onclick={() => con.showFiles(g.cwd)}><FileText class="size-3" /></button>
@@ -145,6 +159,7 @@
 				{#if pod.urls.length > 3}<span class="text-dim" title={pod.urls.slice(3).join('\n')}>+{pod.urls.length - 3}</span>{/if}
 			</div>
 		{/if}
+	{/if}
 	{/if}
 	{#if !col && g.list.length}
 		<div class="flex flex-col gap-0.5 px-1.5 pt-1 pb-1.5">

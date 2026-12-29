@@ -56,8 +56,8 @@
 	data-id={tab.id}
 	data-active={active || undefined}
 >
-	<div class="relative size-6 flex-none">
-		<AgentIcon kind={tab.kind} />
+	<div class="relative flex size-6 flex-none items-center justify-center">
+		<AgentIcon kind={tab.kind} size={16} plain />
 		<span class="absolute -right-0.5 -bottom-0.5 z-[2] size-[9px] rounded-full border-2 {active && !tab.working ? 'border-sel' : 'border-card'} {dot}" data-status={tab.status}></span>
 	</div>
 	<div class="min-w-0 flex-1">
