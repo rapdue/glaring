@@ -1,9 +1,13 @@
 package local.hearth.mobile;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,6 +17,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -38,6 +44,9 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable giveUp;
     private View waiting;
+    /** The page's file input that waits for the chosen images. */
+    private ValueCallback<Uri[]> chooser;
+    private static final int CHOOSE_IMAGES = 1;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -162,7 +171,26 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true); // the token of the pairing
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " GlaringApp");
+        // GlaringFiles: tells the page that file inputs work here.
+        s.setUserAgentString(s.getUserAgentString() + " GlaringApp GlaringFiles");
+        // Without this a file input does nothing.
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                chosen(null);
+                chooser = callback;
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try {
+                    startActivityForResult(pick, CHOOSE_IMAGES);
+                } catch (ActivityNotFoundException e) {
+                    chosen(null);
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -206,7 +234,30 @@ public class MainActivity extends Activity {
         web.loadUrl(address + "/m/");
     }
 
+    /** Every file input must get an answer, or it stays dead. */
+    private void chosen(Uri[] files) {
+        if (chooser != null) chooser.onReceiveValue(files);
+        chooser = null;
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (request != CHOOSE_IMAGES) return;
+        Uri[] files = null;
+        if (result == RESULT_OK && data != null) {
+            ClipData many = data.getClipData();
+            if (many != null) {
+                files = new Uri[many.getItemCount()];
+                for (int i = 0; i < files.length; i++) files[i] = many.getItemAt(i).getUri();
+            } else if (data.getData() != null) {
+                files = new Uri[] { data.getData() };
+            }
+        }
+        chosen(files);
+    }
+
     private void closeWeb() {
+        chosen(null);
         stopWaiting();
         if (web == null) return;
         root.removeView(web);

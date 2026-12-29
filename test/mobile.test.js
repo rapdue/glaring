@@ -163,3 +163,23 @@ test('typed keys go in as they are, and a tab tells since when it is in its stat
   assert.equal((await call('/type', { id: 't1', data: 5 }, token)).status, 409);
   assert.equal((await call('/type', { id: 't2', data: 'x' }, token)).status, 409);
 });
+
+test('images are saved and their paths pasted before the prompt', async t => {
+  const { call, paired, written, output } = await setup(t);
+  const token = await paired();
+  output('\x1b[?2004h');
+  const png = Buffer.from('not really a picture');
+  const res = await call('/send', { id: 't1', text: 'look', images: ['data:image/png;base64,' + png.toString('base64')] }, token);
+  assert.equal(res.status, 200);
+  const file = /^\x1b\[200~"?(.*gv-paste-[^"]*\.png)"? \x1b\[201~$/.exec(written[0])[1];
+  t.after(() => fs.rmSync(file, { force: true }));
+  assert.deepEqual(fs.readFileSync(file), png);
+  assert.deepEqual(written.slice(1), ['\x1b[200~look\x1b[201~', '\r']);
+  written.length = 0;
+  for (const images of [['data:text/html;base64,aGk='], 'x', Array(5).fill('data:image/png;base64,aGk=')])
+    assert.equal((await call('/send', { id: 't1', text: 'a', images }, token)).status, 400);
+  // A large request only from a paired phone.
+  const large = { id: 't1', images: ['data:image/png;base64,' + 'A'.repeat(100000)] };
+  assert.equal((await call('/send', large)).status, 400);
+  assert.deepEqual(written, []);
+});
