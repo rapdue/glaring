@@ -3,6 +3,7 @@
 const { app, BrowserWindow, Tray, Menu, shell, dialog, nativeImage, nativeTheme, session, Notification } = require('electron');
 const path = require('path');
 require('../env.js');
+const { startOnSamePort } = require('./app-port.js');
 const crypto = require('crypto');
 const { dataDir } = require('../store.js');
 const { readLock } = require('../instance.js');
@@ -11,8 +12,8 @@ const HOST = '127.0.0.1';
 // The app's id: it names the list of open tabs. start.ps1 / node server.js use the
 // same id by default, so the app and the script share their tabs; only one of them runs it.
 const ID = process.env.GLARING_ID || 'hearth';
-// The app's own server listens on a random port and answers only requests carrying a token that
-// this process sets as a cookie in its window: no fixed port, nothing else can use it.
+// The app's own server listens on a random port (kept between starts, app-port.js) and answers only
+// requests carrying a token that this process sets as a cookie in its window: nothing else can use it.
 // GLARING_PORT fixes the port instead (the token still applies).
 const OWN_PORT = Number(process.env.GLARING_PORT) || 0;
 const TOKEN = crypto.randomBytes(24).toString('hex');
@@ -54,7 +55,8 @@ async function boot() {
   if (ext) { URL = BROWSER_URL = ext; EXTERNAL = true; }
   else try {
     glaring = require('../server.js');
-    const port = await glaring.start(OWN_PORT, HOST, { token: TOKEN, id: ID, app: true });
+    const start = p => glaring.start(p, HOST, { token: TOKEN, id: ID, app: true });
+    const port = OWN_PORT ? await start(OWN_PORT) : await startOnSamePort(start, path.join(app.getPath('userData'), 'app-port'));
     URL = `http://${HOST}:${port}/`;
     await session.defaultSession.cookies.set({ url: URL, name: 'hearth_t', value: TOKEN, httpOnly: true, sameSite: 'strict' });
     glaring.onBrowserAccess(st => {
