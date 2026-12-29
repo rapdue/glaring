@@ -32,6 +32,7 @@ const noticeOf = (state: string, r?: Reported) => {
 /** What the tab needs from the console around it. */
 export interface TabHost {
 	isActive(tab: Tab): boolean;
+	readonly mayFocus: boolean;
 	/** false: the tab's page is shown in another window, which decides the pty's size. */
 	owns(tab: Tab): boolean;
 	/** Size of the active terminal, for a tab connecting in the background. */
@@ -453,7 +454,7 @@ export class Tab {
 			this.lost = false;
 			this.#tries = 0;
 			this.#settle();
-			if (this.#host.isActive(this)) this.term.focus();
+			if (this.#host.isActive(this) && this.#host.mayFocus) this.term.focus();
 		};
 		ws.onmessage = (e) => this.#onMessage(JSON.parse(e.data));
 		ws.onclose = () => {

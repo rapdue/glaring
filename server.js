@@ -175,14 +175,14 @@ const api = {
     catch (e) { return { error: e.code === 'EADDRINUSE' ? `Port ${p.port} is already in use` : e.message, ...browserState() }; }
   },
   savetabs(p) { return getStore().saveTabs(p); },
-  // The paired server (remote-link.js).
+  // The paired servers (remote-link.js).
   remote(q) { return remoteLink.status(q.refresh === '1'); },
-  // pair (with the server's url), cancel, forget, update (the server, to this version).
+  // pair (with the server's url), cancel, forget and update (a server by its id, to this version).
   async remoteact(p) {
     if (p.action === 'pair') return remoteLink.pair(p.url);
     if (p.action === 'cancel') return remoteLink.cancel();
-    if (p.action === 'forget') return remoteLink.forget();
-    if (p.action === 'update') return remoteLink.update();
+    if (p.action === 'forget') return remoteLink.forget(p.id);
+    if (p.action === 'update') return remoteLink.update(p.id);
     throw new Error('Unknown action');
   },
   // Access through a Cloudflare Tunnel (tunnel.js).
@@ -806,7 +806,7 @@ const api = {
 };
 
 // Another program's page on this machine is another origin, told apart by its port only: it must not
-// reach the terminals. Among them the paired server's UI (remote-link.js). With a login (gate) the
+// reach the terminals. Among them a paired server's UI (remote-link.js). With a login (gate) the
 // check of server-auth.js is stricter already.
 const otherPort = (req, g) => !g.gate && fromOtherPort(req.headers.origin, req.headers.host);
 const handler = async (req, res, g = MAIN) => {

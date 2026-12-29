@@ -81,9 +81,17 @@ class ConsoleStore implements TabHost {
 	#shown = false;
 	#onFrame = (e: MessageEvent<FrameMessage>) => {
 		if (e.source !== window.parent) return;
-		if (e.data?.hearth === 'shown') this.#shown = !!e.data.shown;
+		if (e.data?.hearth === 'shown') {
+			this.#shown = !!e.data.shown;
+			if (this.#shown) this.cur?.term.focus();
+		}
 		else if (e.data?.hearth === 'open' && this.tabs.some((t) => t.id === (e.data as { tab: string }).tab)) this.selectTab(e.data.tab);
 	};
+
+	/** Not while this is a server's hidden page: it would take the keys from the window around. */
+	get mayFocus() {
+		return !embedded || this.#shown;
+	}
 
 	// ---- shared state in the settings ----
 	pk = (p: string) => settings.pk(p);
@@ -536,7 +544,7 @@ class ConsoleStore implements TabHost {
 			return;
 		}
 		if (!keepView) {
-			remote.show(false);
+			remote.show('');
 			this.nav.main();
 			this.filesDir = '';
 		}
@@ -555,7 +563,7 @@ class ConsoleStore implements TabHost {
 			t.fitNow();
 			t.scrollEnd();
 			setTimeout(() => t.scrollEnd(), 60);
-			if (!this.renaming) t.term.focus();
+			if (!this.renaming && this.mayFocus) t.term.focus();
 		});
 	}
 

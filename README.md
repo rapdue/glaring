@@ -166,19 +166,27 @@ After a reboot of the server the CLIs start again once a window connects.
 
 ### Pair your Glaring with the server
 
-The Glaring on your computer can show the server as a page of its own, next to your local pages: its
-terminals and their state, pasting images, and notifications. Both need Glaring 1.12.0 or later.
+The Glaring on your computer can show the server in its own window: its terminals and their state,
+pasting images, and notifications. Both need Glaring 1.12.0 or later.
 
-1. On your computer: *Settings* → *Your server*, enter the server's address. A code appears.
+The button at the bottom of the sidebar names the machine you see, *This computer* at first. It opens
+a menu to switch between this computer and your paired servers; a dot tells of a machine that needs
+you, is busy or has finished.
+
+1. On your computer: that button → *Add machine* (or *Settings* → *Access* → *Your server*), enter
+   the server's address. A code appears.
 2. Open the server in the browser with the button below it, log in with your passkey and enter the code.
+
+You can pair several servers this way. *Manage machines* in the menu leads to the settings, where each
+can be removed, updated or, after its pairing has ended, paired again.
 
 The server then lists this Glaring among the logins, where you can remove it; unused for 30 days, it
 ends by itself. **The token on your computer runs commands on the server**: treat the computer like a
 logged-in browser. A paired Glaring cannot add passkeys or remove logins itself, but whoever can run
 commands on the server can change its database.
 
-The server's page is the server's own UI, loaded through a second port of your Glaring that only this
-computer reaches, so it cannot touch your local terminals. It works where Glaring is opened on the
+A server's page is the server's own UI, loaded through a further port of your Glaring that only this
+computer reaches, one per server, so it cannot touch your local terminals or those of another server. It works where Glaring is opened on the
 computer it runs on (desktop app, `localhost`). When the versions differ, the page says so and offers
 to update the server (`glaring update`, which ends the terminals there).
 
