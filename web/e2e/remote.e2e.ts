@@ -15,6 +15,7 @@ let server: ChildProcess;
 test.use({ baseURL: URL });
 
 test.beforeAll(async () => {
+	execFileSync(process.execPath, ['web/e2e/seed.cjs', data], { cwd: root });
 	server = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
 	await new Promise<void>((resolve) => server.stdout!.on('data', (d) => String(d).includes('Glaring: http') && resolve()));
 });

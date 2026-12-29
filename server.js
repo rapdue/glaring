@@ -162,7 +162,7 @@ const api = {
     await latestRelease(true);
     return appUpdater.check();
   },
-  settings(q, { gate: g } = MAIN) { const s = getStore(); return { ...s.getSettings(), file: s.file, env: { platform: process.platform, home: os.homedir(), shell: WIN && winPowerShell() === 'powershell.exe' ? 'powershell' : DEFAULT_SHELL, server: SERVER_ID, version: VERSION, systemDir: systemDir(), app: !!TOKEN && !g, browser: TOKEN && !g ? browserState() : null, remote: !!g, tunnel: !!g && g !== gate } }; },
+  settings(q, { gate: g } = MAIN) { const s = getStore(); return { ...s.getSettings(), file: s.file, env: { platform: process.platform, home: os.homedir(), shell: WIN && winPowerShell() === 'powershell.exe' ? 'powershell' : DEFAULT_SHELL, server: SERVER_ID, version: VERSION, newInstall: s.isNewInstall(), systemDir: systemDir(), app: !!TOKEN && !g, browser: TOKEN && !g ? browserState() : null, remote: !!g, tunnel: !!g && g !== gate } }; },
   savesettings(p) {
     const out = getStore().saveSettings(p);
     if (p.set && ('agentHooks' in p.set || 'agentHooksCli' in p.set)) syncAgentHooks();

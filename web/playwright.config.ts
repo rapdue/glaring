@@ -17,7 +17,7 @@ export default defineConfig({
 		channel: process.env.CI ? undefined : 'chrome'
 	},
 	webServer: {
-		command: 'node server.js',
+		command: 'node web/e2e/seed.cjs && node server.js',
 		cwd: '..',
 		url: `http://localhost:${PORT}/api/settings`,
 		reuseExistingServer: false,

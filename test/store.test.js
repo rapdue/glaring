@@ -130,3 +130,24 @@ test('the conversation of a tab is saved for its own CLI only', () => {
   assert.deepEqual([tabs()[0].resume, tabs()[0].blank], ['', true]);
   s.close();
 });
+
+test('a new installation is one whose database was just made and that no browser brought values to', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'glaring-new-')), 'glaring.db');
+  const first = openStore(file);
+  assert.equal(first.isNewInstall(), true);
+  first.saveSettings({ init: true, set: {} }); // a new browser has nothing to bring
+  first.close();
+  const again = openStore(file);
+  assert.equal(again.isNewInstall(), true, 'stays so until the guide is done, which is a setting');
+  again.saveSettings({ init: true, set: { lang: 'de' } }); // a browser from before
+  assert.equal(again.isNewInstall(), false);
+  again.close();
+  // A database made before this existed, e.g. taken over from Hearth.
+  const { DatabaseSync } = require('node:sqlite');
+  const old = path.join(path.dirname(file), 'old.db'), db = new DatabaseSync(old);
+  db.exec('create table meta (key text primary key, value text)');
+  db.close();
+  const upgraded = openStore(old);
+  assert.equal(upgraded.isNewInstall(), false);
+  upgraded.close();
+});
