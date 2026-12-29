@@ -946,6 +946,7 @@ wss.on('connection', (ws, req) => {
     resize: m => send({ type: 'resize', ...m }),
     data: (data, replay) => send(replay ? { type: 'data', data, replay: true } : { type: 'data', data }),
     exit: code => send({ type: 'exit', code }),
+    restarted: () => send({ type: 'restarted' }),
     pending: () => (ws.readyState === 1 ? ws.bufferedAmount : 0),
     // status: the program reported it itself (OSC 7501), with what it waits for.
     state: (state, replay, cli, status) => send({ type: 'state', state, replay, cli, status }),

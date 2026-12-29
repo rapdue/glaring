@@ -297,3 +297,15 @@ test('flow control: the pty pauses while every window is behind, and reads on on
   await wait();
   assert.deepEqual(calls, ['pause', 'resume', 'pause', 'resume']);
 });
+
+// Another window restarts the tab: the ones still attached to the old process must hear of the new one.
+for (const [name, restart, end] of [['a running tab is restarted', true, false], ['an ended tab is restarted', true, true], ['an ended tab is started again', false, true]])
+  test(`other windows are told when ${name}`, () => {
+    const { pty, sessions } = setup();
+    const seen = [];
+    sessions.attach(opts(), { init() {}, data() {}, exit: () => seen.push('exit'), restarted: () => seen.push('restarted') });
+    if (end) pty.spawned[0].emitExit(0);
+    sessions.attach(opts({ restart }), { init() {}, data() {}, exit() {} });
+    if (!end) pty.spawned[0].emitExit(0); // the killed one reports late
+    assert.deepEqual(seen, end ? ['exit', 'restarted'] : ['restarted']);
+  });

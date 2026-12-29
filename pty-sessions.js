@@ -133,6 +133,8 @@ function endWithShell(term) {
 
 function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir, platform = process.platform, env = process.env, hookEnv = () => ({}), startMode = () => '', mcpConfig = () => '', createMirror = null }) {
   const sessions = new Map();
+  // Windows still attached to a process that ended, per tab: told when the tab gets a new one.
+  const ended = new Map();
   // Ids of question sets; a restart of the server must not reuse one a window still shows.
   let asked = Date.now();
 
@@ -191,6 +193,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
   }
 
   function kill(id) {
+    ended.delete(id);
     const s = id && sessions.get(id);
     if (s) { settle(s, { status: 'closed' }); sessions.delete(id); unpause(s); try { close(s.term); } catch {} }
   }
@@ -199,7 +202,13 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
   // browser on the same server: output and exit go to all of them. The pty has one size: the
   // window that sets a new size wins, and the others are told so their terminals match.
   function attach({ id = '', cwd, shell, cols, rows, restart, resume = '', yolo = false, bg = false }, listener) {
-    if (restart && id) kill(id);
+    // The other windows of a restarted tab: not told that it ended, but that it runs anew.
+    let others = ended.get(id);
+    if (restart && id) {
+      const old = sessions.get(id);
+      if (old) { others = old.listeners; old.listeners = new Set(); }
+      kill(id);
+    }
     let sess = id && sessions.get(id);
     if (!sess) {
       const dir = cwd && exists(cwd) ? cwd : homedir();
@@ -241,6 +250,10 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
       const reader = createStatusReader();
       if (id) sessions.set(id, sess);
       listener.init({ cols, rows, fresh: true });
+      if (others) {
+        ended.delete(id);
+        for (const l of others) if (l !== listener) l.restarted?.();
+      }
       const report = {};
       term.onData(data => {
         const at = reportedCwd(report, data, platform);
@@ -261,7 +274,10 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
       });
       term.onExit(({ exitCode }) => {
         unpause(sess);
-        if (id && sessions.get(id) === sess) sessions.delete(id);
+        if (id && sessions.get(id) === sess) {
+          sessions.delete(id);
+          ended.set(id, sess.listeners);
+        }
         settle(sess, { status: 'closed' });
         for (const l of sess.listeners) l.exit(exitCode);
       });
@@ -292,6 +308,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
       },
       detach() {
         s.listeners.delete(listener);
+        if (!s.listeners.size && ended.get(id) === s.listeners) ended.delete(id);
         if (!id) { try { close(s.term); } catch {} }
       },
     };

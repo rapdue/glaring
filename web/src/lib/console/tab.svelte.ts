@@ -575,6 +575,10 @@ export class Tab {
 				clearTimeout(this.#timers.idle);
 				this.#timers.idle = setTimeout(() => this.#host.notify(this, t.notify_waiting()), 2500);
 			}
+		} else if (m.type === 'restarted') {
+			// Another window started a new process in this tab: attach to it.
+			this.#keys.reset();
+			this.connect();
 		} else if (m.type === 'exit') {
 			clearTimeout(this.#timers.idle);
 			clearTimeout(this.#timers.wt);
