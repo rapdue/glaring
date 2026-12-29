@@ -3,6 +3,7 @@
 	import Folder from '@lucide/svelte/icons/folder';
 	import Check from '@lucide/svelte/icons/check';
 	import { isAgent } from '#lib/agents.js';
+	import { get, post } from '#lib/api.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import { LABEL_COLORS } from '#lib/labels.js';
 	import { baseName } from '#lib/format.js';
@@ -12,7 +13,7 @@
 	import AgentIcon from './AgentIcon.svelte';
 
 	const m = $derived(menu.state);
-	const dropOpen = $derived(m?.type === 'new' || m?.type === 'sort');
+	const dropOpen = $derived(m?.type === 'new' || m?.type === 'sort' || m?.type === 'handover');
 	const target = $derived(m?.type === 'new' ? m.cwd || con.baseDir() : '');
 	const aiShells = $derived(con.shells.filter((s) => isAgent(s.id)));
 	const SORTS = $derived([
@@ -25,6 +26,27 @@
 		if (m?.type === 'new') con.loadShells();
 	});
 
+	let bots = $state<{ id: string; name: string; cli: string }[] | null>(null);
+	$effect(() => {
+		if (m?.type !== 'handover') return;
+		bots = null;
+		get<{ bots: NonNullable<typeof bots> }>('bots').then(
+			(r) => (bots = r.bots),
+			() => (bots = [])
+		);
+	});
+	/** The bot takes over in the folder of the tab, in a tab of its own. */
+	async function handOver(id: string) {
+		const tab = m?.type === 'handover' ? con.tabs.find((x) => x.id === m.tab) : undefined;
+		menu.close();
+		if (!tab) return;
+		try {
+			const r = await post<{ cwd: string; shell: string; title: string; task: string }>('botstart', { id, folder: tab.dir, handover: true });
+			con.addTab(r.cwd, r.shell, { title: r.title, customTitle: true, kind: r.shell, task: r.task });
+		} catch (e) {
+			alert(e instanceof Error ? e.message : String(e));
+		}
+	}
 	function newTab(shell: string, resume = '', yolo = false) {
 		const cwd = m?.type === 'new' ? m.cwd : '';
 		menu.close();
@@ -68,6 +90,15 @@
 						</DropdownMenu.Item>
 					{/each}
 				{/if}
+			{:else if m?.type === 'handover'}
+				<div class={heading}>{t.hand_over()}</div>
+				{#each bots || [] as b (b.id)}
+					<DropdownMenu.Item class={item} onSelect={() => handOver(b.id)} data-hand={b.name}>
+						<AgentIcon kind={b.cli} size={20} /><span>{b.name}</span>
+					</DropdownMenu.Item>
+				{:else}
+					<div class="px-2.5 py-1.5 text-[12px] text-dim">{bots ? t.bot_none() : t.loading()}</div>
+				{/each}
 			{:else if m?.type === 'sort'}
 				<div class={heading}>{t.sort_sections()}</div>
 				{#each SORTS as [v, l] (v)}

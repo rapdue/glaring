@@ -1,6 +1,7 @@
 // Glaring's MCP server for the AI CLIs, over HTTP. ask_user: the questions show on a page of the tab
 // that asked, and the call returns once the user has answered them there. show_page: an HTML page of
-// the agent's own is saved with the tab's section and shown; the call returns at once.
+// the agent's own is saved with the tab's section and shown; the call returns at once. list_agents,
+// plan_handoff, handoff: a bot takes over the task (handover.js).
 const MAX_QUESTIONS = 20;
 const KEEPALIVE = 25000; // a call without progress is given up after a few minutes
 const MAX_PAGE = 500000; // characters of HTML
@@ -52,6 +53,33 @@ function cleanPage(args) {
   return title && html.trim() && html.length <= MAX_PAGE ? { title, html } : null;
 }
 
+const agentProp = { type: 'string', description: 'Name of the bot, as list_agents gives it' };
+const HANDOVER_TOOLS = [
+  {
+    name: 'list_agents',
+    description: 'The bots the user has saved in Glaring, which can take over a task.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'plan_handoff',
+    description: 'Call at the start of a task when the user says that a Glaring bot or agent is to take over once you are done (e.g. "then hand over to Reviewer", "danach Reviewer"). Shows it on the tab.',
+    inputSchema: { type: 'object', properties: { to: agentProp }, required: ['to'] },
+  },
+  {
+    name: 'handoff',
+    description: 'Starts a Glaring bot in a new tab to take over. Only when the user asked for it, and once your work is finished. The bot knows nothing of this conversation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        to: agentProp,
+        summary: { type: 'string', description: 'What was asked, what you did, and what the bot is to look at' },
+        folder: { type: 'string', description: 'The folder you worked in, if it is not the one this session started in (e.g. a worktree)' },
+      },
+      required: ['to', 'summary'],
+    },
+  },
+];
+
 const text = v => (typeof v === 'string' ? v.trim().slice(0, 20000) : '');
 
 /** The questions of a call as they are shown, or null when there is nothing to ask. */
@@ -72,7 +100,7 @@ function resultText(questions, result) {
  * ask(tab, questions): {done: Promise<result>, cancel()}, or null when the tab does not exist.
  * show(tab, {title, html}): saves and shows it; false when the tab does not exist.
  */
-function createMcp({ ask, show, version = '' }) {
+function createMcp({ ask, show, handover = null, version = '' }) {
   const running = new Map(); // tab + request id -> cancel
 
   return async function mcp(req, res) {
@@ -95,7 +123,7 @@ function createMcp({ ask, show, version = '' }) {
 
     if (method === 'initialize') return result({ protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'glaring', version } });
     if (method === 'ping') return result({});
-    if (method === 'tools/list') return result({ tools: [TOOL, PAGE_TOOL] });
+    if (method === 'tools/list') return result({ tools: [TOOL, PAGE_TOOL, ...(handover ? HANDOVER_TOOLS : [])] });
     if (method !== 'tools/call') return error(-32601, 'Method not found');
     const fail = message => result({ content: [{ type: 'text', text: message }], isError: true });
     if (params.name === PAGE_TOOL.name) {
@@ -103,6 +131,13 @@ function createMcp({ ask, show, version = '' }) {
       if (!page) return fail(`title and html are needed, html of at most ${MAX_PAGE} characters.`);
       if (!show(tab, page)) return fail('This session has no Glaring tab: answer in the terminal.');
       return result({ content: [{ type: 'text', text: 'The page is shown in Glaring.' }] });
+    }
+    if (handover && HANDOVER_TOOLS.some(t => t.name === params.name)) {
+      const a = params.arguments || {};
+      try {
+        const out = params.name === 'list_agents' ? handover.list() : params.name === 'plan_handoff' ? handover.plan(tab, a.to) : await handover.handoff(tab, a);
+        return result({ content: [{ type: 'text', text: out }] });
+      } catch (e) { return fail(e.message); }
     }
     if (params.name !== TOOL.name) return error(-32602, 'Unknown tool');
 

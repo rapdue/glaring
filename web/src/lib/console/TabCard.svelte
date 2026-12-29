@@ -1,10 +1,12 @@
 <script lang="ts">
+	import Forward from '@lucide/svelte/icons/forward';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import X from '@lucide/svelte/icons/x';
 	import { t } from '#lib/i18n.svelte.js';
 	import { fmtDur } from '#lib/format.js';
 	import { con } from './store.svelte.js';
+	import { menu } from './menu.svelte.js';
 	import AgentIcon from './AgentIcon.svelte';
 	import InlineEdit from './InlineEdit.svelte';
 	import type { Tab } from './tab.svelte.js';
@@ -69,6 +71,9 @@
 		{#if tab.attention?.msg}
 			<div class="truncate text-[11px] {tab.attention.state === 'error' ? 'text-err' : 'text-dim'}" title={tab.attention.msg} data-attention>{tab.attention.msg}</div>
 		{/if}
+		{#if tab.next}
+			<div class="truncate text-[11px] text-link" data-next>{t.tab_next({ name: tab.next })}</div>
+		{/if}
 	</div>
 	{#if tab.ask}
 		<button class="flex-none rounded-full bg-link-bg px-1.5 py-px text-[10px] font-semibold text-link ring-1 ring-link-border mr-11" onclick={(e) => (e.stopPropagation(), con.openAsk(tab.id))} data-asks>{t.questions_count({ count: String(tab.ask.questions.length) })}</button>
@@ -82,6 +87,9 @@
 		<span class="flex-none rounded-full bg-link-bg px-1.5 py-px text-[10px] font-semibold text-link" data-done>{t.done()}</span>
 	{/if}
 	<span class="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded-md pl-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 {active && !tab.working ? 'bg-sel/95 shadow-[-8px_0_10px_var(--color-sel)]' : 'bg-hover/95 shadow-[-8px_0_10px_var(--color-hover)]'}">
+		{#if tab.kind}
+			<button class={btn} title={t.hand_over()} aria-label={t.hand_over()} onclick={(e) => (e.stopPropagation(), menu.toggle({ type: 'handover', tab: tab.id, anchor: e.currentTarget }))} data-hand-over><Forward class="size-3" /></button>
+		{/if}
 		<button class={btn} title={t.rename_session()} onclick={(e) => (e.stopPropagation(), (con.renaming = { kind: 'tab', id: tab.id }))}><Pencil class="size-3" /></button>
 		<button class="{btn} {armed ? '!bg-err/15 !text-err' : ''}" title={armed ? t.restart_confirm() : t.restart() + ': ' + t.restart_tip()} onclick={(e) => (e.stopPropagation(), restart())} data-tab-restart><RotateCw class="size-3" /></button>
 		<button class={btn} title={t.close()} onclick={(e) => (e.stopPropagation(), con.closeTab(tab.id))} data-close><X class="size-3.5" /></button>

@@ -79,6 +79,8 @@ export type TabMeta = {
 	blank?: boolean;
 	/** The AI CLI was started without permission prompts. */
 	yolo?: boolean;
+	/** Run of a bot (bots.js): what its CLI is started with. */
+	task?: string;
 	/** Folder of the section the tab moved to with its AI CLI ('' = the one it was started in). */
 	moved?: string;
 };
@@ -130,6 +132,9 @@ export class Tab {
 	resume: string;
 	blank = false;
 	readonly yolo: boolean;
+	readonly task: string;
+	/** The bot that is to take over once the AI CLI is done ('' = none). */
+	next = $state('');
 	/** What the CLI reports to be waiting for, or its error. */
 	attention = $state.raw<Attention | null>(null);
 	/** Open questions of the AI CLI, and what the user has typed so far. */
@@ -182,6 +187,7 @@ export class Tab {
 		this.resume = m.resume || '';
 		this.blank = !!m.blank;
 		this.yolo = !!m.yolo;
+		this.task = m.task || '';
 		if (m.ask) this.#restoreAsk(m.ask);
 		// A restored AI CLI tab picks up its last session when its pty is gone.
 		// Not for a blank one: the folder's last conversation is then another tab's or an older one.
@@ -234,7 +240,7 @@ export class Tab {
 	}
 
 	get meta(): TabMeta {
-		return { id: this.id, cwd: this.cwd, shell: this.shell, title: this.title, customTitle: this.customTitle, kind: this.kind, unread: this.unread, doneAt: this.doneAt, resume: this.resume, blank: this.blank, moved: this.moved, yolo: this.yolo, ask: this.ask ? { questions: this.ask.questions, drafts: [...this.drafts] } : undefined };
+		return { id: this.id, cwd: this.cwd, shell: this.shell, title: this.title, customTitle: this.customTitle, kind: this.kind, unread: this.unread, doneAt: this.doneAt, resume: this.resume, blank: this.blank, moved: this.moved, yolo: this.yolo, task: this.task || undefined, ask: this.ask ? { questions: this.ask.questions, drafts: [...this.drafts] } : undefined };
 	}
 
 	#restoreAsk(saved: SavedAsk) {
@@ -444,6 +450,7 @@ export class Tab {
 		if (res) q.set('resume', res);
 		// Only for the CLI the tab was opened as, not one typed into it later.
 		if (this.yolo && sh === this.shell) q.set('yolo', '1');
+		if (this.task && sh === this.shell) q.set('task', this.task);
 		if (restart) q.set('restart', '1');
 		this.watching = !this.#host.owns(this);
 		if (this.watching) q.set('bg', '1');
@@ -481,7 +488,7 @@ export class Tab {
 		this.connect();
 	}
 
-	#onMessage(m: { type: string; cols?: number; rows?: number; fresh?: boolean; data?: string; code?: number; state?: string; replay?: boolean; cli?: string; dir?: string; create?: boolean; ask?: Ask | null; doc?: number; status?: string | Reported; conversation?: string }) {
+	#onMessage(m: { type: string; cols?: number; rows?: number; fresh?: boolean; data?: string; code?: number; state?: string; replay?: boolean; cli?: string; dir?: string; create?: boolean; ask?: Ask | null; doc?: number; status?: string | Reported; conversation?: string; name?: string }) {
 		const fits = (m.cols || 0) > 20 && (m.rows || 0) > 5;
 		if (m.type === 'resize') {
 			if (fits)
@@ -498,6 +505,7 @@ export class Tab {
 				this.#folder = '';
 				this.#atShell = false;
 				this.#waiting = false;
+				this.next = '';
 				if (this.ask) this.askLost = true;
 			}
 			this.#keys.reset();
@@ -544,6 +552,8 @@ export class Tab {
 		} else if (m.type === 'page' && m.doc) {
 			this.#host.docArrived(this, m.doc);
 			this.#host.notify(this, t.notify_page());
+		} else if (m.type === 'next') {
+			this.next = m.name || '';
 		} else if (m.type === 'conversation') {
 			// What a restart, or a start after the server was gone, resumes.
 			const id = m.conversation || '';

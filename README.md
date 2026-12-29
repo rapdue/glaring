@@ -22,6 +22,14 @@ browser tab, and comes back after a restart.
   and [OpenCode](https://github.com/sst/opencode). Only installed ones are offered.
 - **Files and changes at hand.** Two buttons at the top right open the files or the git changes of the
   tab's folder; a third one opens that folder in the file manager.
+- **Bots.** A saved instruction for an AI CLI, started as a normal tab: its instruction (own text or a
+  file of the project), skill files to read, rights (read only, ask, or full) and, if wanted, a new git
+  worktree for each run. *Read only* is offered for Claude Code, Codex and GitHub Copilot.
+  **Hand over:** tell Claude Code "then hand over to Reviewer", or use the button on a tab: the bot
+  starts in a new tab, in the same folder. A bot with *full* rights is only started by you. With the
+  agent hooks on, Claude Code is reminded once when it stops with a handover still open.
+  **On its own**, while Glaring runs: daily at a time, or when your review of a pull request is asked
+  for (needs the GitHub CLI; read only, the pull request is not checked out, nothing is posted).
 - **Git worktrees.** A worktree is shown inside its repository's section, and an AI CLI that moves into
   one takes its tab there. Right click the section to create or open a worktree.
 - **Your theme stays.** A program cannot replace the text and background colour of the terminals.

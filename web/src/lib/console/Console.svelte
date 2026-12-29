@@ -6,6 +6,7 @@
 	import FolderIcon from '@lucide/svelte/icons/folder';
 	import ChartBar from '@lucide/svelte/icons/chart-column';
 	import History from '@lucide/svelte/icons/history';
+	import Bot from '@lucide/svelte/icons/bot';
 	import Bell from '@lucide/svelte/icons/bell';
 	import BellOff from '@lucide/svelte/icons/bell-off';
 	import Cog from '@lucide/svelte/icons/settings';
@@ -38,6 +39,7 @@
 	import { guide } from './guide.svelte.js';
 	import UsageBox from './UsageBox.svelte';
 	import HistoryPage from './HistoryPage.svelte';
+	import BotsPage from './BotsPage.svelte';
 	import FoldersPage from './FoldersPage.svelte';
 	import SettingsPage from './SettingsPage.svelte';
 	import FilesView from './FilesView.svelte';
@@ -56,7 +58,7 @@
 
 	// The console: sidebar (sections and tabs, or a page: folders, history) and the main area
 	// (terminal, git view, file view or settings). The page is the path, the git view ?git=<repo>.
-	type SidePage = '' | 'folders' | 'history' | 'settings';
+	type SidePage = '' | 'folders' | 'history' | 'bots' | 'settings';
 	const sidePage = $derived((page.url.pathname.replace(/^\/+|\/+$/g, '') || '') as SidePage);
 	const gitParam = $derived((page.url.searchParams.get('git') || page.url.searchParams.get('repo') || '').trim());
 
@@ -262,7 +264,7 @@
 		});
 	});
 
-	const tib = 'flex size-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
+	const tib = 'flex h-7 w-[25px] items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
 	const tibOn = 'bg-link-bg !text-link ring-1 ring-link-border';
 	const sbtn = 'flex size-8 flex-none items-center justify-center rounded-lg border border-line-2/80 bg-field text-dim transition-colors hover:border-line-2 hover:bg-hover-2 hover:text-foreground';
 	const pbtn = 'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
@@ -277,13 +279,14 @@
 <!-- Under a server's page nothing here takes the focus. -->
 <div class="flex h-full {dragging ? 'cursor-col-resize select-none' : ''}" inert={remote.open}>
 	<aside class="flex w-[270px] min-w-[190px] flex-none flex-col border-r border-line bg-panel" style:width={sideW || undefined} data-side>
-		<div class="flex flex-none items-center gap-0.5 border-b border-line/80 px-2.5 pt-2.5 pb-2">
+		<div class="flex flex-none items-center border-b border-line/80 px-2.5 pt-2.5 pb-2">
 			<button class="group mr-auto flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13.5px] font-semibold tracking-tight text-foreground transition-colors hover:bg-hover/80" title="Glaring" onclick={() => (logoOpen = true)}>
 				<img src="/favicon.svg" alt="" class="size-[18px] drop-shadow-[0_0_6px_rgba(245,178,31,0.35)] transition-transform group-hover:scale-105" />Glaring{#if settings.env.version}<span class="rounded bg-field px-1 py-px font-mono text-[10px] font-normal text-dim-2">v{settings.env.version}</span>{/if}
 			</button>
 			<button class="{tib} {sidePage === 'folders' ? tibOn : ''}" title={t.folders()} onclick={() => toggle('folders')} data-nav="folders"><FolderIcon class="size-4" /></button>
 			{#if !solo}<a class={tib} href="/analytics" title={t.analytics_tip()} data-nav="analytics"><ChartBar class="size-4" /></a>{/if}
 			<button class="{tib} {sidePage === 'history' ? tibOn : ''}" title={t.history_tip()} onclick={() => toggle('history')} data-nav="history"><History class="size-4" /></button>
+			<button class="{tib} {sidePage === 'bots' ? tibOn : ''}" title={t.bots()} onclick={() => toggle('bots')} data-nav="bots"><Bot class="size-4" /></button>
 			{#if !embedded}
 				<button class="{tib} {con.notifyOn ? tibOn : ''}" title={con.notifyOn ? t.notify_on() : t.notify_off()} onclick={() => con.toggleNotify()} data-nav="notify">
 					{#if con.notifyOn}<Bell class="size-4" />{:else}<BellOff class="size-4" />{/if}
@@ -314,6 +317,8 @@
 
 		{#if sidePage === 'history'}
 			<HistoryPage onback={() => go('', con.gitRepo)} />
+		{:else if sidePage === 'bots'}
+			<BotsPage onback={() => go('', con.gitRepo)} />
 		{:else if sidePage === 'folders'}
 			<FoldersPage onback={() => go('', con.gitRepo)} />
 		{:else}

@@ -11,9 +11,12 @@ const { CLI_VERSIONS, checkVersions } = require('./cli-versions');
 const { openStore, dataDir, adoptHearthData } = require('./store');
 const { resolvePaths } = require('./local-paths');
 const worktrees = require('./worktrees');
+const { createBots } = require('./bots');
 const { syncHooks, wantedHooks, stateOf, conversationOf } = require('./agent-hooks');
 const instance = require('./instance');
 const { createMcp, mcpConfig } = require('./mcp');
+const { createHandover } = require('./handover');
+const { createTriggers } = require('./triggers');
 const { createSubagents } = require('./subagents');
 const zlib = require('zlib');
 const { createMirror } = require('./screen-text');
@@ -125,7 +128,7 @@ function git(cwd, args) {
 // The UI: a single-page app built from web/ (npm run web:build) into web/build. Its pages are
 // routes of the app; files under /_app/immutable/ have content hashes in their names.
 const WEB = path.join(__dirname, 'web', 'build');
-const WEB_ROUTES = ['/', '/folders', '/history', '/settings', '/analytics', '/git', '/login', '/setup', '/pair'];
+const WEB_ROUTES = ['/', '/folders', '/history', '/bots', '/settings', '/analytics', '/git', '/login', '/setup', '/pair'];
 const MIME = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.json': 'application/json', '.txt': 'text/plain', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 // Text files go out compressed, which matters over a network; fonts (woff2) and images already are.
 const gzipped = new Map(); // file -> { mtime, data }
@@ -570,6 +573,19 @@ const api = {
     } catch { return { branch: '', ins: 0, del: 0, name }; }
   },
   async worktrees(q) { return { worktrees: await worktrees.list(q.repo) }; },
+  // Bots (bots.js). botfiles: the skills and agents a project brings along.
+  bots() { return { bots: bots.list(), skills: bots.skills(), rights: bots.rights(), errors: triggers.errors() }; },
+  botfiles(q) { return bots.projectFiles(String(q.dir || '')); },
+  botsave(p) {
+    const before = bots.list().find(b => b.id === p.bot?.id);
+    const bot = bots.save({ ...p.bot, trigger: p.bot?.trigger && { ...p.bot.trigger, server: SERVER_ID } });
+    triggers.saved(bot, before);
+    return bot;
+  },
+  botdelete(p) { bots.remove(p.id); return { ok: true }; },
+  skillsave(p) { bots.saveSkill(p.name, p.text); return { ok: true }; },
+  skilldelete(p) { bots.removeSkill(p.name); return { ok: true }; },
+  botstart(p) { return bots.start(p.id, { folder: p.folder, note: p.note, pr: p.pr, handover: !!p.handover }); },
   async worktreeadd(q) { return worktrees.add(q.repo, q.branch, q.base); },
   // check: only says whether it could be removed, so that its terminals are not closed for nothing.
   async worktreeremove(q) {
@@ -942,7 +958,7 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact' || name === 'botsave' || name === 'botdelete' || name === 'skillsave' || name === 'skilldelete' || name === 'botstart';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
@@ -992,6 +1008,14 @@ const ptySessions = createPtySessions({
   hookEnv: id => (hookUrl ? { GLARING_TAB: id, GLARING_HOOK_URL: hookUrl, GLARING_HOOK_TOKEN: HOOK_TOKEN, GLARING_MCP_URL: mcpUrl } : {}),
   mcpConfig: () => mcpFile,
   createMirror,
+  botLaunch: (run, cli) => bots.launch(run, cli),
+});
+const bots = createBots({
+  store: getStore,
+  dir: dataDir(),
+  tabs() {
+    try { return JSON.parse(getStore().getSettings().settings['consoleTabs@' + SERVER_ID] || '[]'); } catch { return []; }
+  },
 });
 // Phone access (mobile.js): the tabs as this server saved them.
 const mobile = createMobile({
@@ -1029,7 +1053,23 @@ function showPage(id, { title, html }) {
   docsChanged();
   return ptySessions.show(id, doc);
 }
-const mcp = createMcp({ ask: ptySessions.ask, show: showPage, version: VERSION });
+// A run Glaring starts itself (a handover, a trigger): the CLI starts at once, with or without a
+// window, and the tab is saved like one a window had opened.
+function openRun(run) {
+  const id = 'b' + require('crypto').randomBytes(8).toString('hex');
+  const nobody = { init() {}, data() {}, exit() {} };
+  ptySessions.attach({ id, cwd: run.cwd, shell: run.shell, cols: 120, rows: 34, task: run.task }, nobody).detach();
+  const st = getStore();
+  st.saveTabs({ key: 'consoleTabs@' + SERVER_ID, add: [{ id, cwd: run.cwd, shell: run.shell, title: run.title, customTitle: true, kind: run.shell, task: run.task }] });
+  // Its folder needs a section, or the tab shows nowhere.
+  const key = d => (process.platform === 'win32' ? path.resolve(d).toLowerCase() : path.resolve(d));
+  let secs = [];
+  try { secs = JSON.parse(st.getSettings().settings.consoleSecs || '[]'); } catch {}
+  if (!secs.some(d => key(d) === key(run.cwd))) st.saveSettings({ set: { consoleSecs: JSON.stringify([...secs, run.cwd]) } });
+}
+const handover = createHandover({ bots, sessions: ptySessions, open: openRun });
+const triggers = createTriggers({ bots, store: getStore, serverId: () => SERVER_ID, open: openRun });
+const mcp = createMcp({ ask: ptySessions.ask, show: showPage, handover, version: VERSION });
 function writeMcpConfig() {
   try {
     const file = path.join(dataDir(), 'mcp.json');
@@ -1046,6 +1086,9 @@ async function agentState(req, res, url) {
   try { data = JSON.parse(body) || {}; } catch {}
   const tab = url.searchParams.get('tab') || '';
   if (ptySessions.has(tab)) subagents.event(tab, url.searchParams.get('cli') || '', url.searchParams.get('event'), data);
+  // Claude Code stops with a handover still open: it is asked, once, to go on with it.
+  const open = url.searchParams.get('event') === 'Stop' && url.searchParams.get('cli') === 'claude' && !data.stop_hook_active && !data.agent_id && ptySessions.remind(tab);
+  if (open) return send(res, 200, { decision: 'block', reason: `You noted that the Glaring bot "${open}" takes over after this task. If your work is finished, call the handoff tool now. If it is not, or you are waiting for the user, say so and stop.` });
   const state = stateOf(url.searchParams.get('event'), data, agentStates.get(tab));
   if (state && ptySessions.setState(tab, state, url.searchParams.get('cli') || '')) agentStates.set(tab, state);
   // After the state, which tells the window which CLI runs in the tab.
@@ -1083,6 +1126,7 @@ wss.on('connection', (ws, req) => {
     resume: u.searchParams.get('resume') || '',
     restart: u.searchParams.get('restart') === '1',
     yolo: u.searchParams.get('yolo') === '1',
+    task: u.searchParams.get('task') || '',
     bg: u.searchParams.get('bg') === '1',
     cols: Math.max(20, Math.min(300, +(u.searchParams.get('cols') || 100))),
     rows: Math.max(5, Math.min(120, +(u.searchParams.get('rows') || 30))),
@@ -1099,6 +1143,7 @@ wss.on('connection', (ws, req) => {
     questions: (ask, replay, status) => send({ type: 'questions', ask, replay, status }),
     page: doc => send({ type: 'page', doc }),
     conversation: (conversation, cli) => send({ type: 'conversation', conversation, cli }),
+    next: name => send({ type: 'next', name }),
   });
 
   ws.on('message', raw => {
@@ -1172,6 +1217,7 @@ async function start(port = PORT, host = HOST, { token = null, id = process.env.
     writeMcpConfig();
     syncAgentHooks();
     try { adoptOldTabs(id); } catch {}
+    setInterval(() => triggers.tick(), 60000).unref();
     await mobile.restore();
     await remoteLink.restore();
     if (!gate) await tunnel.restore();

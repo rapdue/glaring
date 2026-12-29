@@ -20,25 +20,32 @@ const findGitBash = (exists = fs.existsSync) => GIT_BASH_PATHS.find(p => exists(
 const SAFE_ID = /^[A-Za-z0-9._-]+$/;
 const resumeArgs = (resume, resumeFlag, continueFlag) =>
   resume === '__last__' ? ` ${continueFlag}` : (resume && SAFE_ID.test(resume) ? ` ${resumeFlag} ${resume}` : '');
-// Glaring's MCP server (questions and pages, mcp.js), for this run of the CLI only: its configuration
-// is not touched. file: the --mcp-config file. Showing something to the user needs no permission prompt.
+// Glaring's MCP server (questions, pages and handovers, mcp.js), for this run of the CLI only: its
+// configuration is not touched. file: the --mcp-config file. Its tools need no permission prompt.
 // The tools are arguments of their own: PowerShell would read a comma as a list.
-const glaringMcp = file => ['--mcp-config', file, '--allowedTools', 'mcp__glaring__ask_user', 'mcp__glaring__show_page'];
+const GLARING_TOOLS = ['ask_user', 'show_page', 'list_agents', 'plan_handoff', 'handoff'].map(t => 'mcp__glaring__' + t);
+const glaringMcp = file => ['--mcp-config', file, '--allowedTools', ...GLARING_TOOLS];
 // yoloFlag: runs the CLI without permission prompts; only where a CLI has one here is `yolo` honoured.
+// A bot's run (bots.js): the prompt goes first, several of the flags take every word after them.
+const quoted = (quote, args) => args.map(a => ' ' + (/^[A-Za-z0-9._=:\/\\-]+$/.test(a) && !a.includes(',') ? a : quote(a))).join('');
+const psQuote = a => `'${a.replace(/'/g, "''")}'`;
+const shQuote = a => `'${a.replace(/'/g, "'\\''")}'`;
 const cliShell = (id, name, icon, cmd, resumeFlag = '--resume', continueFlag = '--continue', yoloFlag = '', always = '', glaringTools = false) => ({
   id, name, icon, probe: cmd,
   // via 'cmd': in cmd, which starts much faster than PowerShell; the tab is a cmd after the CLI ends.
-  launch: ({ resume, yolo, mcp, ps = 'pwsh.exe', via } = {}) => {
+  launch: ({ resume, yolo, mcp, ps = 'pwsh.exe', via, bot } = {}) => {
     const head = `${cmd}${always}${yolo && yoloFlag ? ' ' + yoloFlag : ''}`, tail = resumeArgs(resume, resumeFlag, continueFlag);
     const file = glaringTools ? mcp : '';
     // For cmd the file is an argument of its own: node-pty quotes it, cmd does not read \" inside one.
-    if (via === 'cmd') return { file: 'cmd.exe', args: ['/k', ...(file ? [...head.split(' '), ...glaringMcp(file), ...tail.split(' ').filter(Boolean)] : [head + tail])] };
+    if (via === 'cmd' && !bot) return { file: 'cmd.exe', args: ['/k', ...(file ? [...head.split(' '), ...glaringMcp(file), ...tail.split(' ').filter(Boolean)] : [head + tail])] };
     const tools = file ? ' ' + glaringMcp(`'${file.replace(/'/g, "''")}'`).join(' ') : '';
-    return { file: ps, args: ['-NoLogo', '-NoExit', '-Command', `Write-Host ""; ${head}${tools}${tail}`] };
+    const own = bot ? [quoted(psQuote, bot.prompt), quoted(psQuote, bot.flags)] : ['', ''];
+    return { file: ps, args: ['-NoLogo', '-NoExit', '-Command', `Write-Host ""; ${cmd}${own[0]}${head.slice(cmd.length)}${own[1]}${tools}${tail}`] };
   },
-  launchUnix: ({ resume, yolo, mcp, sh } = {}) => {
+  launchUnix: ({ resume, yolo, mcp, sh, bot } = {}) => {
+    const own = bot ? [quoted(shQuote, bot.prompt), quoted(shQuote, bot.flags)] : ['', ''];
     const tools = glaringTools && mcp ? ' ' + glaringMcp(`'${mcp.replace(/'/g, "'\\''")}'`).join(' ') : '';
-    return { file: sh, args: ['-ilc', `echo; ${cmd}${always}${yolo && yoloFlag ? ' ' + yoloFlag : ''}${tools}${resumeArgs(resume, resumeFlag, continueFlag)}; exec "${sh}" -il`] };
+    return { file: sh, args: ['-ilc', `echo; ${cmd}${own[0]}${always}${yolo && yoloFlag ? ' ' + yoloFlag : ''}${own[1]}${tools}${resumeArgs(resume, resumeFlag, continueFlag)}; exec "${sh}" -il`] };
   },
 });
 const AGENT_DEFS = [
@@ -84,17 +91,17 @@ const winPowerShell = ({ env = process.env, exists = fs.existsSync } = {}) => {
   return exists(pf + '\\PowerShell\\7\\pwsh.exe') ? pf + '\\PowerShell\\7\\pwsh.exe' : 'powershell.exe';
 };
 
-function resolveShell(id, { platform = process.platform, exists = fs.existsSync, resume = '', yolo = false, mcp = '', via = '', env = process.env } = {}) {
+function resolveShell(id, { platform = process.platform, exists = fs.existsSync, resume = '', yolo = false, mcp = '', via = '', env = process.env, bot = null } = {}) {
   if (platform !== 'win32') {
     // A shell that is not installed (e.g. pwsh asked for by a tab from Windows) falls back to the login shell.
     // AI CLIs are not checked: the shell then says "command not found", which is the useful message.
     let def = UNIX_SHELL_DEFS.find(d => d.id === id) || UNIX_SHELL_DEFS[0];
     if (!def.launchUnix && def.probe && !onPath(def.probe, { env, exists })) def = UNIX_SHELL_DEFS[0];
-    const ctx = { exists, env, resume, yolo, mcp, sh: loginShell({ env, exists }) };
+    const ctx = { exists, env, resume, yolo, mcp, bot, sh: loginShell({ env, exists }) };
     return def.launchUnix ? def.launchUnix(ctx) : def.launch(ctx);
   }
   const def = SHELL_DEFS.find(d => d.id === (id || 'pwsh')) || SHELL_DEFS[0];
-  return def.launch({ exists, resume, yolo, mcp, via, ps: winPowerShell({ env, exists }) });
+  return def.launch({ exists, resume, yolo, mcp, via, bot, ps: winPowerShell({ env, exists }) });
 }
 
 async function listShells({ platform = process.platform, exists = fs.existsSync, has, env = process.env }) {
@@ -132,7 +139,7 @@ function endWithShell(term) {
   };
 }
 
-function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir, platform = process.platform, env = process.env, hookEnv = () => ({}), startMode = () => '', mcpConfig = () => '', createMirror = null }) {
+function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir, platform = process.platform, env = process.env, hookEnv = () => ({}), startMode = () => '', mcpConfig = () => '', createMirror = null, botLaunch = () => null }) {
   const sessions = new Map();
   // Windows still attached to a process that ended, per tab: told when the tab gets a new one.
   const ended = new Map();
@@ -202,7 +209,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
   // A session (one pty) can have several windows attached at once, e.g. the desktop app and a
   // browser on the same server: output and exit go to all of them. The pty has one size: the
   // window that sets a new size wins, and the others are told so their terminals match.
-  function attach({ id = '', cwd, shell, cols, rows, restart, resume = '', yolo = false, bg = false }, listener) {
+  function attach({ id = '', cwd, shell, cols, rows, restart, resume = '', yolo = false, bg = false, task = '' }, listener) {
     // The other windows of a restarted tab: not told that it ended, but that it runs anew.
     let others = ended.get(id);
     if (restart && id) {
@@ -213,7 +220,9 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     let sess = id && sessions.get(id);
     if (!sess) {
       const dir = cwd && exists(cwd) ? cwd : homedir();
-      const { file, args } = resolveShell(shell, { platform, exists, resume, yolo, env, via: startMode(), mcp: id ? mcpConfig() : '' });
+      // A bot's tab whose run is not known must not start its CLI: it would have other rights.
+      const bot = task ? botLaunch(task, shell) : null;
+      const { file, args } = resolveShell(task && !bot ? '' : shell, { platform, exists, resume, yolo, env, bot, via: startMode(), mcp: id ? mcpConfig() : '' });
       const ptyEnv = { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', ...(id ? hookEnv(id) : {}) };
       delete ptyEnv.NO_COLOR;
       const launch = withCwdReport(file, args, ptyEnv, platform);
@@ -247,10 +256,11 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
         listener.exit(-1);
         return { write() {}, resize() {}, answer() {}, detach() {} };
       }
-      sess = { term, buf: '', listeners: new Set([listener]), cols, rows, dir, records: createRecords(), since: Date.now() };
+      sess = { term, buf: '', listeners: new Set([listener]), cols, rows, dir, task, records: createRecords(), since: Date.now() };
       const reader = createStatusReader();
       if (id) sessions.set(id, sess);
       listener.init({ cols, rows, fresh: true });
+      if (task && !bot) listener.data('\r\n\x1b[31mGlaring: the run of this bot is gone. Start the bot again.\x1b[0m\r\n');
       if (others) {
         ended.delete(id);
         for (const l of others) if (l !== listener) l.restarted?.();
@@ -289,6 +299,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
       if (sess.state && listener.state) listener.state(sess.state, true, sess.cli, sess.status);
       if (sess.moved && listener.folder) listener.folder(sess.moved);
       if (sess.ask && listener.questions) listener.questions(sess.ask.shown, true);
+      if (sess.handTo && listener.next) listener.next(sess.handTo.name);
       if (sess.conversation !== undefined && listener.conversation) listener.conversation(sess.conversation, sess.conversationCli);
       // bg: a window that only watches this tab (its page is open in another window). It neither
       // sets the size nor makes the program draw again: it connects anew once it shows the tab.
@@ -438,6 +449,26 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     for (const l of sess.listeners) if (l !== except && l.resize) l.resize({ cols: sess.cols, rows: sess.rows });
   }
 
+  // The bot that is to take over from this tab (handover.js), '' = none: shown by the windows.
+  function next(id, name) {
+    const s = id && sessions.get(id);
+    if (!s) return;
+    s.handTo = name ? { name, reminded: false } : null;
+    for (const l of s.listeners) if (l.next) l.next(name);
+  }
+  // Its name the first time the CLI stops with a handover still open, else ''.
+  function remind(id) {
+    const s = id && sessions.get(id);
+    if (!s?.handTo || s.handTo.reminded) return '';
+    s.handTo.reminded = true;
+    return s.handTo.name;
+  }
+  // Where the tab's AI CLI works, and the bot run it was started with.
+  function info(id) {
+    const s = id && sessions.get(id);
+    return s ? { folder: s.moved || s.dir, task: s.task || '' } : null;
+  }
+
   // For phone access (mobile.js), which only looks and types: it neither starts a session nor
   // attaches to it, so the size and the flow control stay the windows'.
   function peek(id) {
@@ -465,7 +496,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     return true;
   }
 
-  return { attach, kill, setState, follow, converse, ask, show, peek, mirror, write, has: id => sessions.has(id) };
+  return { attach, kill, setState, follow, converse, ask, show, next, remind, info, peek, mirror, write, has: id => sessions.has(id) };
 }
 
 module.exports = { createPtySessions, resolveShell, listShells, findGitBash, loginShell, winPowerShell };

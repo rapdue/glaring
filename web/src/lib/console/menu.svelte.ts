@@ -10,6 +10,8 @@ export const at = (e: MouseEvent): Point => {
 export type MenuState =
 	| { type: 'new'; cwd: string; anchor: HTMLElement }
 	| { type: 'sort'; anchor: HTMLElement }
+	// The bots that can take over from a tab.
+	| { type: 'handover'; tab: string; anchor: HTMLElement }
 	| { type: 'color'; key: string; anchor: HTMLElement }
 	// Right click: opened at the pointer, so the anchor is just a point.
 	| { type: 'repo'; key: string; cwd: string; git: boolean; anchor: Point }

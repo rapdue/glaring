@@ -12,16 +12,28 @@ const MARK = 'glaring-hook';
 // The entries of Hearth, as Glaring was called before: replaced like Glaring's own.
 const OLD_MARK = 'hearth-hook';
 
-// $1: CLI, $2: event. The CLI's event (JSON on stdin) is passed on as it is.
+// $1: CLI, $2: event. The CLI's event (JSON on stdin) is passed on as it is. When Claude Code stops,
+// the server's answer is printed: it can ask it to go on (a handover still open).
 const SH = `#!/bin/sh
 if [ -n "$GLARING_TAB" ]; then
-  curl -s -m 2 -X POST -H "x-glaring-token: $GLARING_HOOK_TOKEN" --data-binary @- "$GLARING_HOOK_URL?tab=$GLARING_TAB&cli=$1&event=$2" >/dev/null 2>&1
+  url="$GLARING_HOOK_URL?tab=$GLARING_TAB&cli=$1&event=$2"
+  if [ "$1 $2" = "claude Stop" ]; then
+    curl -s -m 2 -X POST -H "x-glaring-token: $GLARING_HOOK_TOKEN" --data-binary @- "$url" 2>/dev/null
+  else
+    curl -s -m 2 -X POST -H "x-glaring-token: $GLARING_HOOK_TOKEN" --data-binary @- "$url" >/dev/null 2>&1
+  fi
 fi
 [ "$1" = agy ] && echo '{}'
 exit 0
 `;
 const CMD = `@echo off
-if defined GLARING_TAB curl.exe -s -m 2 -X POST -H "x-glaring-token: %GLARING_HOOK_TOKEN%" --data-binary @- "%GLARING_HOOK_URL%?tab=%GLARING_TAB%&cli=%1&event=%2" >nul 2>&1
+if not defined GLARING_TAB goto end
+if "%1 %2"=="claude Stop" goto answer
+curl.exe -s -m 2 -X POST -H "x-glaring-token: %GLARING_HOOK_TOKEN%" --data-binary @- "%GLARING_HOOK_URL%?tab=%GLARING_TAB%&cli=%1&event=%2" >nul 2>&1
+goto end
+:answer
+curl.exe -s -m 2 -X POST -H "x-glaring-token: %GLARING_HOOK_TOKEN%" --data-binary @- "%GLARING_HOOK_URL%?tab=%GLARING_TAB%&cli=%1&event=%2" 2>nul
+:end
 if "%1"=="agy" echo {}
 exit /b 0
 `.replace(/\n/g, '\r\n');
