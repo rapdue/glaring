@@ -116,6 +116,9 @@ function createAuth({ store, url, now = Date.now }) {
       return { token, expires, url: `${origin}/setup#${token}` };
     },
 
+    /** Setup links not used yet stop working. */
+    revokeSetupLinks() { db.revokeSetups(); },
+
     async registrationOptions({ setup = '', session: current = '' } = {}) {
       if (!setupValid(setup) && !session(current)) throw new Error('Not allowed to add a passkey');
       const options = await generateRegistrationOptions({

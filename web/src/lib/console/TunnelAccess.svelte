@@ -23,6 +23,7 @@
 	let token = $state('');
 	let link = $state('');
 	let error = $state('');
+	let copied = $state(false);
 
 	function take(s: Status) {
 		if (st?.hostname !== s.hostname) hostname = s.hostname;
@@ -40,6 +41,19 @@
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		}
+	}
+
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(link);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch (e) {
+			error = e instanceof Error ? e.message : String(e);
+		}
+	}
+	async function revoke() {
+		if (await act({ action: 'revoke' })) link = '';
 	}
 
 	onMount(() => {
@@ -84,6 +98,10 @@
 		{/if}
 		{#if link}
 			<span class="text-[11px] text-dim">{t.tunnel_link_hint()} <span class="font-mono break-all text-foreground select-text" data-tunnel-url>{link}</span></span>
+			<div class="flex flex-wrap gap-2">
+				<button type="button" class={btn} onclick={copy} data-tunnel-copy>{copied ? t.copied() : t.copy()}</button>
+				<button type="button" class={btn} onclick={revoke} data-tunnel-revoke>{t.tunnel_revoke()}</button>
+			</div>
 		{/if}
 		{#if error}<span class="text-[11px] text-err" role="alert">{error}</span>{/if}
 	</div>

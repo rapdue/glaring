@@ -155,6 +155,13 @@ function createTunnel({ file, store, serve, onRevoked, onRemoved, hookToken, bef
     return { ...status(), link: authFor(s.hostname).createSetupLink().url };
   }
 
+  // A link that got into the wrong hands, or is not needed any more.
+  function revokeLinks() {
+    const s = load();
+    if (s.hostname) authFor(s.hostname).revokeSetupLinks();
+    return status();
+  }
+
   // Everybody logged in through the tunnel is out, and no passkey opens it any more.
   function forget() {
     const s = load();
@@ -173,6 +180,7 @@ function createTunnel({ file, store, serve, onRevoked, onRemoved, hookToken, bef
     configure,
     set,
     setupLink,
+    revokeLinks,
     forget,
     restore: () => queue(open),
     /** Ends cloudflared, at once: also called while the process exits. */

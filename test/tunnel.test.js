@@ -74,6 +74,10 @@ test('through the tunnel everything needs a passkey; the local window does not',
   assert.equal((await ask(tunnelPort, '/api/settings')).status, 401);
   assert.equal((await ask(port, '/api/settings')).status, 200);
 
+  // A revoked link registers nothing.
+  const old = (await local({ action: 'link' })).link.split('#')[1];
+  await local({ action: 'revoke' });
+  assert.equal((await through('/auth/register/options', { method: 'POST', body: { setup: old } })).status, 403);
   const { link } = await local({ action: 'link' });
   const setup = link.match(new RegExp(`^${ORIGIN}/setup#([\\w-]+)$`))[1];
   const key = fakePasskey();

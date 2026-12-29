@@ -65,6 +65,7 @@ function openStore(file = path.join(dataDir(), 'hearth.db')) {
     addSetup: db.prepare(`insert into setup_links (hash, expires) values (?, ?)`),
     setup: db.prepare(`select expires from setup_links where hash = ?`),
     takeSetup: db.prepare(`delete from setup_links where hash = ?`),
+    revokeSetups: db.prepare(`delete from setup_links`),
     dropSetups: db.prepare(`delete from setup_links where expires <= ?`),
     addPasskey: db.prepare(`insert into passkeys (id, public_key, counter, name, created, used) values (?, ?, ?, ?, ?, ?)`),
     passkey: db.prepare(`select id, public_key as publicKey, counter, name, created, used from passkeys where id = ?`),
@@ -85,6 +86,7 @@ function openStore(file = path.join(dataDir(), 'hearth.db')) {
     setupExpires: hash => a.setup.get(hash)?.expires || 0,
     // true for the one caller that used the link up.
     takeSetup: hash => a.takeSetup.run(hash).changes === 1,
+    revokeSetups() { a.revokeSetups.run(); },
     addPasskey({ id, publicKey, counter, name, at }) { a.addPasskey.run(id, publicKey, counter, name, at, at); },
     passkey: id => a.passkey.get(id) || null,
     passkeys: () => a.passkeys.all(),

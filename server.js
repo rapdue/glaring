@@ -186,11 +186,12 @@ const api = {
   },
   // Access through a Cloudflare Tunnel (tunnel.js).
   tunnel() { return tunnel.status(); },
-  // save (hostname, token, port), on, off, link (to register a passkey), forget (all logins).
+  // save (hostname, token, port), on, off, link (to register a passkey), revoke (unused links), forget (all logins).
   async tunnelact(p) {
     if (p.action === 'save') return tunnel.configure(p);
     if (p.action === 'on' || p.action === 'off') return tunnel.set(p.action === 'on');
     if (p.action === 'link') return tunnel.setupLink();
+    if (p.action === 'revoke') return tunnel.revokeLinks();
     if (p.action === 'forget') return tunnel.forget();
     throw new Error('Unknown action');
   },
