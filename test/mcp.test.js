@@ -1,6 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { embedImages } = require('../page-images');
 const { createMcp } = require('../mcp');
 const { createPtySessions, resolveShell } = require('../pty-sessions');
 const { createFakePty, createListener } = require('./fake-pty');
@@ -80,6 +85,24 @@ test('no tab, no questions', async t => {
   const body = await (await ask([{ title: 'a' }], { tab: 'nope' })).json();
   assert.equal(body.result.isError, true);
   assert.equal((await (await ask([])).json()).result.isError, true);
+});
+
+test('local pictures are put into a page, other files are not', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gv-page-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const png = path.join(dir, 'a b.png'), fake = path.join(dir, 'secret.png');
+  const bytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('rest')]);
+  fs.writeFileSync(png, bytes);
+  fs.writeFileSync(fake, 'token=abc');
+  const data = 'data:image/png;base64,' + bytes.toString('base64');
+  assert.equal(embedImages(`<img alt="x" src="${png}"><img src='${pathToFileURL(png)}'>`), `<img alt="x" src="${data}"><img src='${data}'>`);
+  const web = '<img src="data:image/png;base64,AA"><img src="https://example.org/a.png"><a href="/x">x</a>';
+  assert.equal(embedImages(web), web);
+  for (const [src, why] of [[fake, /not a PNG/], [path.join(dir, 'none.png'), /ENOENT/], ['\\\\host\\share\\a.png', /network share/], ['//host/share/a.png', /network share/]])
+    assert.throws(() => embedImages(`<img src="${src}">`), why);
+  const { rpc } = await setup(t);
+  const { result } = await (await rpc('tools/call', { name: 'show_page', arguments: { title: 'x', html: `<img src="${fake}">` } })).json();
+  assert.equal(result.isError, true);
 });
 
 test('a page is handed over, unless the tab or the page is missing', async t => {

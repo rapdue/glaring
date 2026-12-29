@@ -2,6 +2,8 @@
 // that asked, and the call returns once the user has answered them there. show_page: an HTML page of
 // the agent's own is saved with the tab's section and shown; the call returns at once. list_agents,
 // plan_handoff, handoff: a bot takes over the task (handover.js).
+const { embedImages } = require('./page-images');
+
 const MAX_QUESTIONS = 20;
 const KEEPALIVE = 25000; // a call without progress is given up after a few minutes
 const MAX_PAGE = 500000; // characters of HTML
@@ -34,6 +36,7 @@ const PAGE_TOOL = {
   name: 'show_page',
   description: 'Show the user an HTML page in Glaring, next to this terminal: a report, table, chart, diagram or comparison. Use it when the user asks to see something "in Glaring" that is not a question. '
     + 'The page must be one self-contained document with inline CSS and JavaScript, and set its own background and text colour: it has no network access, and only data: images and fonts load. '
+    + 'To show a picture file of this machine (e.g. a screenshot), write <img src="ABSOLUTE PATH">: Glaring puts it into the page (PNG, JPEG, GIF, WebP, up to 5 MB each and 50 MB together). '
     + 'A button may offer a follow-up with parent.postMessage({glaring: "reply", text: "..."}, "*"): the text is put into the user\'s input line, and the user decides whether to send it. '
     + 'The page is kept with the project until the user deletes it. A page with the same title replaces the earlier one; use a new title for a new page. The call returns at once.',
   inputSchema: {
@@ -129,6 +132,7 @@ function createMcp({ ask, show, handover = null, version = '' }) {
     if (params.name === PAGE_TOOL.name) {
       const page = cleanPage(params.arguments);
       if (!page) return fail(`title and html are needed, html of at most ${MAX_PAGE} characters.`);
+      try { page.html = embedImages(page.html); } catch (e) { return fail(e.message); }
       if (!show(tab, page)) return fail('This session has no Glaring tab: answer in the terminal.');
       return result({ content: [{ type: 'text', text: 'The page is shown in Glaring.' }] });
     }
