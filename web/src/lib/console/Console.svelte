@@ -33,6 +33,8 @@
 	import Sections from './Sections.svelte';
 	import Menus from './Menus.svelte';
 	import HooksDialog from './HooksDialog.svelte';
+	import SetupGuide from './SetupGuide.svelte';
+	import { guide } from './guide.svelte.js';
 	import UsageBox from './UsageBox.svelte';
 	import HistoryPage from './HistoryPage.svelte';
 	import FoldersPage from './FoldersPage.svelte';
@@ -168,6 +170,7 @@
 	onMount(() => {
 		const cwd = (page.url.searchParams.get('cwd') || '').trim();
 		con.init(wrap, cwd);
+		guide.boot();
 		const stopSubagents = subagents.start(() => con.tabs);
 		if (cwd) {
 			history.replaceState(history.state, '', route(sidePage, gitParam));
@@ -199,6 +202,7 @@
 		}
 	}
 	function onKey(e: KeyboardEvent) {
+		if (guide.shown) return; // the setup guide handles its keys itself
 		if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'PageUp' || e.key === 'PageDown')) {
 			// Ctrl+PageUp / PageDown: previous / next sidebar page (also from inside a terminal).
 			e.preventDefault();
@@ -403,6 +407,7 @@
 <RepoMenu />
 <WorktreeDialog />
 <HooksDialog />
+<SetupGuide />
 
 {#if logoOpen}
 	<button class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/75 text-[40px] font-semibold tracking-tight text-foreground backdrop-blur-md" onclick={() => (logoOpen = false)} data-logo>

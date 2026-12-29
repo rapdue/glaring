@@ -66,6 +66,9 @@ browser tab, and comes back after a restart.
 - **File view.** All files of a section with a preview; open files or folders in VS Code or the
   file manager.
 - **Remote server.** Run it on your own Linux server, behind a passkey login.
+- **Setup guide.** A new installation walks you through language and theme, the AI CLIs to install,
+  status hooks and notifications, and the default folder, with the recommended choices marked. Every
+  step can be skipped; *Settings → General* runs it again.
 - **One place for state.** Settings, sections and pages live in a small SQLite database that the
   browser and the desktop app share.
 - English and German UI. Windows and Linux (macOS untested).

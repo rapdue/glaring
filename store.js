@@ -45,6 +45,8 @@ function openStore(file) {
   const { DatabaseSync } = require('node:sqlite');
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
+  // A database this call creates: nobody has used Glaring here yet (Hearth's data was copied before).
+  const fresh = !db.prepare(`select 1 from sqlite_master where type = 'table'`).get();
   db.exec(`
     pragma journal_mode = wal;
     pragma busy_timeout = 3000;
@@ -58,9 +60,12 @@ function openStore(file) {
     -- logins that are a paired Glaring (auth.js), not a browser
     create table if not exists paired_logins (hash text primary key);
   `);
+  if (fresh) db.exec(`insert or ignore into meta (key, value) values ('new_install', '1')`);
   const q = {
     initialized: db.prepare(`select 1 from meta where key = 'initialized'`),
     markInit: db.prepare(`insert or ignore into meta (key, value) values ('initialized', datetime('now'))`),
+    newInstall: db.prepare(`select 1 from meta where key = 'new_install'`),
+    markUsed: db.prepare(`delete from meta where key = 'new_install'`),
     all: db.prepare(`select key, value from settings`),
     putNew: db.prepare(`insert or ignore into settings (key, value) values (?, ?)`),
     put: db.prepare(`insert into settings (key, value) values (?, ?) on conflict (key) do update set value = excluded.value`),
@@ -128,6 +133,9 @@ function openStore(file) {
     // { initialized, settings: {key: string} }
     getSettings() { return { initialized: !!q.initialized.get(), settings: settings() }; },
 
+    // True where the setup guide is offered: a new installation, not one that had a database before.
+    isNewInstall() { return !!q.newInstall.get(); },
+
     // set: {key: string | null (removes)}. init is a browser's first contact: its old values
     // (and running-time history {day: {kind: sec}}) only fill what the database does not have yet.
     saveSettings({ set = {}, init = false, hist = null } = {}) {
@@ -143,6 +151,8 @@ function openStore(file) {
           }
         }
         if (init) q.markInit.run();
+        // A browser that brings values from before: not a new user, although the database is new.
+        if (init && (Object.keys(set).length || (hist && Object.keys(hist).length))) q.markUsed.run();
       });
       return this.getSettings();
     },

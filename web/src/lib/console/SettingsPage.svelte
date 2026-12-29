@@ -9,20 +9,22 @@
 	import { AGENT_IDS, AGENTS, isAgent } from '#lib/agents.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import { settings } from '#lib/settings.svelte.js';
-	import { THEME_IDS, THEMES, resolveTheme } from '#lib/themes.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import { con, type AiCli } from './store.svelte.js';
+	import { con } from './store.svelte.js';
 	import { FONT_SIZES, termFont } from './tab.svelte.js';
 	import AgentIcon from './AgentIcon.svelte';
 	import RemoteDevices from './RemoteDevices.svelte';
 	import CliVersion from './CliVersion.svelte';
+	import InstallButton from './InstallButton.svelte';
+	import ThemePicker from './ThemePicker.svelte';
+	import { guide } from './guide.svelte.js';
+	import { embedded } from './remote.svelte.js';
 	import PhoneAccess from './PhoneAccess.svelte';
 	import TunnelAccess from './TunnelAccess.svelte';
 	import LinkedServer from './LinkedServer.svelte';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Check from '@lucide/svelte/icons/check';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Palette from '@lucide/svelte/icons/palette';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -75,7 +77,6 @@
 	// Updates waiting in a category: a dot beside its name.
 	const dot = (id: string) => (id === 'about' && con.appOutdated) || (id === 'ai' && !!con.outdatedClis);
 	const okOf = (k: string) => (con.shellsOk ? con.shells.some((s) => s.id === k) : null);
-	const curTheme = $derived(resolveTheme(settings.get('theme')));
 
 	const hookAnswers = $derived(Object.entries(settings.json<Record<string, string>>('agentHooksCli', {})));
 	const hooksUsed = $derived(settings.get('agentHooks') === '1' || (!settings.get('agentHooks') && hookAnswers.some(([, v]) => v === '1')));
@@ -142,27 +143,10 @@
 									<option value="de">Deutsch</option>
 								</select>
 							</div>
-							<div class="px-4 py-3">
-					<span class="{lab}">{t.theme()}<span class={desc}>{t.theme_desc()}</span></span>
-					<div class="mt-3 grid grid-cols-2 gap-2 @[900px]:grid-cols-3" data-theme-picker>
-						{#each THEME_IDS as id (id)}
-							<button
-								class="flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs font-medium transition-colors {curTheme === id ? 'border-ring bg-sel/60 text-foreground' : 'border-line-2/80 bg-field/80 text-dim hover:bg-hover hover:text-foreground'}"
-								aria-pressed={curTheme === id}
-								onclick={() => settings.set('theme', id)}
-								data-theme-opt={id}
-							>
-								<span class="flex flex-none overflow-hidden rounded-sm border border-white/10">
-									<span class="h-3.5 w-2.5" style:background={THEMES[id].swatches[0]}></span>
-									<span class="h-3.5 w-2.5" style:background={THEMES[id].swatches[1]}></span>
-									<span class="h-3.5 w-2.5" style:background={THEMES[id].swatches[2]}></span>
-								</span>
-								<span class="min-w-0 flex-1 truncate">{THEMES[id].name}</span>
-								{#if curTheme === id}<Check class="size-3.5 flex-none text-link" />{/if}
-							</button>
-						{/each}
-					</div>
-				</div>
+								<div class="px-4 py-3">
+									<span class={lab}>{t.theme()}<span class={desc}>{t.theme_desc()}</span></span>
+									<ThemePicker />
+							</div>
 							<div class={row}>
 								<span class={lab}>{t.terminal_font()}<span class={desc}>{t.terminal_font_desc()}</span></span>
 								<span class="flex max-w-full gap-1.5">
@@ -228,6 +212,12 @@
 									<Switch checked={settings.get('revealReuse') === '1'} onCheckedChange={(on) => settings.set('revealReuse', on ? '1' : '0')} data-set="revealReuse" />
 								</div>
 							{/if}
+							{#if !embedded}
+								<div class={row}>
+									<span class={lab}>{t.guide_title()}<span class={desc}>{t.guide_again_desc()}</span></span>
+									<button class={btn} onclick={() => guide.start(true)} data-set="guide">{t.guide_again()}</button>
+								</div>
+							{/if}
 						</div>
 					</section>
 
@@ -266,7 +256,7 @@
 									{:else if okOf(k) === null}
 										<span class="text-[11px] text-dim" data-ai={k}>…</span>
 									{:else}
-										{@render installBtn(mainCli(k), k)}
+										<InstallButton c={mainCli(k)} cmd={k} oninstall={onback} />
 									{/if}
 								</div>
 							{/each}
@@ -290,7 +280,7 @@
 										<div class={row}>
 											<AgentIcon kind="" fallback={c.name[0]} size={20} dim />
 											<span class={lab} title={c.cmd}>{c.name}</span>
-											{@render installBtn(c, c.cmd)}
+											<InstallButton {c} cmd={c.cmd} oninstall={onback} />
 										</div>
 									{:else}
 										<div class={row}><span class="text-[11px] text-dim">{t.all_installed()}</span></div>
@@ -392,25 +382,3 @@
 		</div>
 	</div>
 </div>
-
-{#snippet installBtn(c: AiCli | undefined, cmd: string)}
-	<span class="flex flex-none items-center gap-2" data-ai={cmd} data-missing>
-		{#if c?.url && c?.install}<a class="text-link hover:underline" href={c.url} target="_blank" rel="noopener" title={t.website()}>↗</a>{/if}
-		{#if c?.url && !c?.install}
-			<!-- no install command (e.g. agy): the button opens the download page -->
-			<a class="{btn} inline-flex items-center" href={c.url} target="_blank" rel="noopener" title={c.url} data-inst={cmd}>{c.needs === 'node' ? t.install_node() : t.install()} ↗</a>
-		{:else if c?.install}
-			<button
-				class={btn}
-				title={c.needs === 'node' ? `${t.needs_node()}\n${c.install}` : c.install}
-				onclick={() => {
-					onback();
-					con.installCli(c);
-				}}
-				data-inst={cmd}>{c.needs === 'node' ? t.install_with_node() : t.install()}</button
-			>
-		{:else}
-			<span class="text-[11px] text-dim">{t.not_found()}</span>
-		{/if}
-	</span>
-{/snippet}
