@@ -47,7 +47,7 @@ browser tab, and comes back after a restart.
   With *Auto move session to new folder* (off by default) a tab follows a `cd` in PowerShell, cmd or Bash,
   and its AI CLI (needs the hooks), to the section of the folder or worktree. A section opened that way closes again with its last
   tab, and a section without tabs closes when its folder is deleted.
-- **Plan limits.** The bottom of the sidebar shows, for each CLI you are logged in to, how much of its
+- **Plan limits.** The bottom of the sidebar shows, and on a click in detail with today's running time, for each CLI you are logged in to, how much of its
   plan Claude Code, Codex, GitHub Copilot and Antigravity have used and when that resets. To get the
   numbers Glaring asks Anthropic (at most every 15 minutes), OpenAI and GitHub with the login the CLI
   stored (for Copilot that of the GitHub CLI for the same account, or `COPILOT_GITHUB_TOKEN`); each
