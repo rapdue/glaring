@@ -5,78 +5,196 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Hearth</title>
 <style>
-  :root { color-scheme: dark; --bg: #14161a; --card: #1d2026; --line: #2c3038; --text: #e6e6e6; --dim: #8b919c; --accent: #e8833a; }
-  * { box-sizing: border-box; }
+  :root { color-scheme: dark; --bg: #111214; --card: #1c1d20; --raised: #2a2c30; --line: #313338; --text: #f2f2f4; --dim: #8b8e96; --blue: #7aa7ff; --orange: #f0a030; --term: #282c34; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 16px system-ui, sans-serif; }
-  section { display: flex; flex-direction: column; height: 100%; }
   [hidden] { display: none !important; }
-  header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); min-height: 52px; }
-  header h1 { flex: 1; margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  button, input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
-  button:disabled { opacity: .45; }
+  section { position: relative; display: flex; flex-direction: column; height: 100%; }
+  svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  button, input, textarea { font: inherit; color: inherit; border: 0; background: none; }
+  button { padding: 0; cursor: pointer; }
+  button:disabled { opacity: .4; }
+  .err { color: #ff7b72; font-size: 14px; padding: 4px 24px; }
+  .err:empty { display: none; }
   .note { color: var(--dim); font-size: 14px; }
-  .err { color: #ff7b72; font-size: 14px; padding: 0 14px; }
   .scroll { flex: 1; overflow-y: auto; }
-  h2 { margin: 16px 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
-  .tab { display: flex; align-items: center; gap: 12px; width: calc(100% - 20px); margin: 0 10px 8px; padding: 14px; text-align: left; }
-  .tab span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tab.off { opacity: .5; }
-  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
-  .dot.working { background: #4ea1ff; }
-  .dot.waiting { background: var(--accent); }
-  .dot.done { background: #4cc26a; }
-  pre { margin: 0; padding: 10px 12px; font: 13px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .keys { display: flex; gap: 6px; padding: 6px 10px 0; }
-  .keys button { flex: 1; padding: 6px 0; font-size: 14px; }
-  form.send { display: flex; gap: 8px; padding: 8px 10px 10px; align-items: flex-end; }
-  textarea { flex: 1; resize: none; max-height: 40vh; }
-  #pair form { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+  .round { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--raised); box-shadow: inset 0 0 0 1px #ffffff14; }
+  .wide { display: block; width: 100%; padding: 14px; border-radius: 16px; background: var(--raised); font-weight: 600; }
+  .wide.primary { background: var(--blue); color: #10131a; }
+
+  /* Inbox and Spaces */
+  .top { display: flex; justify-content: flex-end; padding: 12px 18px 0; }
+  .top .round { color: var(--blue); }
+  h1 { margin: 6px 20px 12px; font-size: 34px; letter-spacing: -.02em; }
+  .search { display: flex; align-items: center; gap: 10px; margin: 0 16px 4px; padding: 0 20px; height: 56px; border-radius: 28px; background: var(--card); color: var(--dim); }
+  .search input { flex: 1; min-width: 0; outline: 0; color: var(--text); }
+  #items { padding: 0 16px 110px; }
+  h2 { margin: 24px 20px 10px; font-size: 14px; font-weight: 600; color: var(--dim); }
+  .group { border-radius: 24px; background: var(--card); overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 0 0 0 16px; text-align: left; }
+  .row .body { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 13px 16px 13px 0; }
+  .row + .row .body { border-top: 1px solid var(--line); }
+  .row .words { flex: 1; min-width: 0; }
+  .row .words div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row b { margin-right: 10px; }
+  .row .sub { margin-top: 2px; font-size: 14px; color: var(--dim); }
+  .row .name { color: #c4c6cc; }
+  .row.off { opacity: .5; }
+  .avatar { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; font-weight: 700; font-size: 18px; color: #fff; }
+  .badge { flex: none; padding: 5px 10px; border-radius: 9px; font-size: 13px; font-weight: 600; background: #f0a03024; color: var(--orange); }
+  .badge.bad { background: #ff7b7224; color: #ff7b72; }
+  .unread { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); }
+  .spin { flex: none; width: 15px; height: 15px; border-radius: 50%; border: 3px dotted var(--blue); animation: spin 2.5s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .time { flex: none; font-size: 14px; color: var(--dim); }
+  .empty { margin: 40px 20px; text-align: center; }
+  .space { margin-top: 16px; padding: 14px; border-radius: 24px; background: var(--card); }
+  .space header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .space header .avatar { width: 32px; height: 32px; border-radius: 9px; font-size: 15px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 76px; padding: 10px 12px; border-radius: 14px; background: var(--raised); text-align: left; font-size: 14px; }
+  .tile span:first-child { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .tile small { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+  .tile.off { opacity: .5; }
+  nav { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 40px; background: #26282cf0; box-shadow: 0 6px 24px #0009, inset 0 0 0 1px #ffffff1c; }
+  nav button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 104px; padding: 7px 0 5px; border-radius: 30px; font-size: 12px; font-weight: 600; }
+  nav button.on { background: #121316; color: var(--blue); }
+  nav i { position: absolute; top: 2px; left: 58px; min-width: 20px; padding: 2px 5px; border-radius: 10px; background: #f44a4a; color: #fff; font-style: normal; font-size: 12px; }
+
+  /* Terminal */
+  #view { background: var(--term); }
+  #head { display: flex; align-items: center; gap: 8px; padding: 8px 14px; touch-action: pan-y; }
+  #head > button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--blue); }
+  #head .mid { flex: 1; min-width: 0; text-align: center; }
+  #head .mid div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #title { font-weight: 700; font-size: 17px; }
+  #where { font-size: 14px; color: var(--dim); }
+  .dots { display: flex; justify-content: center; gap: 5px; height: 5px; margin-top: 3px; }
+  .dots span { width: 5px; height: 5px; border-radius: 50%; background: #555a66; }
+  .dots span.on { background: var(--text); }
+  #map { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; width: 32px; height: 30px; }
+  #map span { border-radius: 3px; background: #555a66; }
+  #map span:first-child { grid-row: span 2; background: var(--blue); }
+  #map span.alert { background: var(--orange); }
+  pre { margin: 0; padding: 10px 12px; font: 13px/1.5 ui-monospace, "Cascadia Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #e6edf3; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 8px 10px 14px; }
+  .keys { flex: 1; min-width: 0; display: flex; align-items: stretch; height: 52px; padding: 0 8px; border-radius: 26px; background: var(--raised); box-shadow: inset 0 0 0 1px #ffffff14; overflow-x: auto; scrollbar-width: none; font: 14px ui-monospace, monospace; }
+  .keys button { flex: 1 0 auto; min-width: 30px; padding: 0 3px; white-space: nowrap; }
+  .keys button.on { color: var(--blue); font-weight: 700; }
+  .round.on { background: var(--blue); color: #10131a; }
+  #arrows { position: absolute; bottom: 76px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 56px); gap: 6px; padding: 10px; border-radius: 20px; background: #202228; box-shadow: 0 6px 24px #000a; }
+  #arrows button { height: 48px; border-radius: 12px; background: var(--raised); font-size: 20px; }
+  /* What the phone's keyboard types into: there, but not to be seen. */
+  #kbd { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; padding: 0; }
+
+  /* Sheets: compose, the tabs of a folder, settings, pairing */
+  .shade { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; background: #0009; }
+  .sheet { max-height: 85%; overflow-y: auto; padding: 18px 16px 20px; border-radius: 26px 26px 0 0; background: var(--card); display: flex; flex-direction: column; gap: 12px; }
+  .sheet .group { background: var(--raised); flex: none; }
+  textarea, #code { width: 100%; padding: 14px; border-radius: 16px; background: var(--bg); outline: 0; }
+  textarea { resize: none; min-height: 110px; max-height: 40vh; }
+  #pair form { display: flex; flex-direction: column; gap: 14px; padding: 0 20px; }
   #code { font-size: 28px; text-align: center; letter-spacing: .3em; }
 </style>
 </head>
 <body>
 
+<svg xmlns="http://www.w3.org/2000/svg" hidden>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5M3 13l3-8h12l3 8v5a1.5 1.5 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10.300 3h3.400l.5 2.300 1.600.9 2.200-.7 1.700 3-1.700 1.600v1.800l1.700 1.600-1.700 3-2.200-.7-1.600.9-.5 2.300h-3.400l-.5-2.300-1.600-.9-2.200.7-1.700-3 1.700-1.600v-1.800L4.300 8.500l1.700-3 2.200.7 1.600-.9z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></symbol>
+  <symbol id="i-compose" viewBox="0 0 24 24"><path d="M11 5H6.500A2.500 2.500 0 0 0 4 7.500v10A2.500 2.500 0 0 0 6.500 20h10a2.500 2.500 0 0 0 2.500-2.500V13M17.500 4.500a1.800 1.800 0 0 1 2.500 2.500l-8 8-3.500 1 1-3.500z"/></symbol>
+</svg>
+
 <section id="pair" hidden>
-  <header><h1>Hearth koppeln</h1></header>
+  <h1>Hearth koppeln</h1>
   <form>
     <span class="note">In Hearth (PC oder Browser): Einstellungen → Handy-Zugriff → „Code anzeigen“. Den Code hier eingeben.</span>
     <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000">
-    <button class="primary">Koppeln</button>
+    <button class="wide primary">Koppeln</button>
     <span class="err" id="pairErr"></span>
   </form>
 </section>
 
-<section id="list" hidden>
-  <header><h1>Tabs</h1><button id="setup" hidden>Adresse</button></header>
+<section id="home" hidden>
+  <div class="top"><button class="round" id="gear" aria-label="Einstellungen"><svg><use href="#i-gear"/></svg></button></div>
+  <h1 id="heading">Inbox</h1>
+  <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" autocomplete="off" placeholder="Zu einem Terminal springen …"></label>
   <span class="err" id="listErr"></span>
-  <div class="scroll" id="tabs"></div>
+  <div class="scroll" id="items"></div>
+  <nav>
+    <button id="toInbox"><svg><use href="#i-inbox"/></svg>Inbox<i id="count" hidden></i></button>
+    <button id="toSpaces"><svg><use href="#i-grid"/></svg>Spaces</button>
+  </nav>
 </section>
 
 <section id="view" hidden>
-  <header><button id="back" aria-label="Zurück">‹</button><h1 id="title"></h1></header>
+  <div id="head">
+    <button id="back" aria-label="Zur Inbox"><svg><use href="#i-inbox"/></svg></button>
+    <div class="mid"><div id="title"></div><div id="where"></div><div class="dots" id="dots"></div></div>
+    <button id="mapButton" aria-label="Tabs dieses Ordners"><span id="map"><span></span><span></span><span></span></span></button>
+  </div>
   <span class="err" id="viewErr"></span>
   <div class="scroll" id="screen"><pre id="out"></pre></div>
-  <div class="keys">
-    <button data-key="esc">Esc</button>
-    <button data-key="up">↑</button>
-    <button data-key="down">↓</button>
-    <button data-key="enter">⏎</button>
-    <button data-key="ctrlc">Ctrl+C</button>
+  <div id="arrows" hidden>
+    <span></span><button data-key="up">↑</button><span></span>
+    <button data-key="left">←</button><button data-key="down">↓</button><button data-key="right">→</button>
   </div>
-  <form class="send">
-    <textarea id="text" rows="2" placeholder="Neuer Auftrag …"></textarea>
-    <button class="primary" id="go">Senden</button>
-  </form>
+  <div class="bar">
+    <div class="keys">
+      <button data-key="esc">esc</button>
+      <button data-mod="ctrl">ctrl</button>
+      <button data-mod="alt">alt</button>
+      <button data-key="tab">tab</button>
+      <button data-key="shifttab">⇧tab</button>
+      <button id="arrowsButton" aria-label="Pfeiltasten">✥</button>
+      <button data-key="enter" aria-label="Enter">⏎</button>
+      <button data-key="ctrlc">^C</button>
+    </div>
+    <button class="round" id="kbdButton" aria-label="Tastatur"><svg><use href="#i-keyboard"/></svg></button>
+    <button class="round" id="composeButton" aria-label="Auftrag schreiben"><svg><use href="#i-compose"/></svg></button>
+  </div>
+  <input id="kbd" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
 </section>
+
+<div class="shade" id="compose" hidden>
+  <form class="sheet">
+    <textarea id="text" placeholder="Neuer Auftrag …"></textarea>
+    <span class="err" id="sendErr"></span>
+    <button class="wide primary" id="go">Senden</button>
+  </form>
+</div>
+
+<div class="shade" id="siblings" hidden><div class="sheet" id="siblingList"></div></div>
+
+<div class="shade" id="settings" hidden>
+  <div class="sheet">
+    <span class="note" id="hostName"></span>
+    <button class="wide" id="setup" hidden>Adresse ändern</button>
+    <button class="wide" id="unpair">Dieses Handy entkoppeln</button>
+  </div>
+</div>
 
 <script>
 const $ = id => document.getElementById(id);
-let token = localStorage.token || '';
-let names = {};                 // tab id -> title
-let rev = 0, shown = '', timer = 0;
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
 
-const current = () => location.hash.slice(1);
+let token = localStorage.token || '';
+let tabs = [], host = '', skew = 0;      // skew: server time minus the phone's
+let rev = 0, shown = '', timer = 0, polls = 0;
+let seen = {};                           // tab id -> "since" of the state last looked at
+try { seen = JSON.parse(localStorage.seen || '{}'); } catch {}
+
+const hashNow = () => location.hash.slice(1);
+const current = () => (hashNow() === 'spaces' ? '' : hashNow()); // the open tab
+const tabById = id => tabs.find(t => t.id === id);
 
 async function call(path, body) {
   const r = await fetch(path, {
@@ -93,17 +211,193 @@ async function call(path, body) {
 
 const problem = e => e.status ? e.message : 'Keine Verbindung zu Hearth';
 
+// ---- What a tab is doing ----
+
+const SECTIONS = [['needs', 'Braucht dich'], ['done', 'Fertig'], ['working', 'Arbeitet'], ['idle', 'Ruht'], ['off', 'Nicht gestartet']];
+const sectionOf = t => !t.running ? 'off' : t.asking || t.state === 'waiting' || t.state === 'error' ? 'needs' : t.state === 'done' || t.state === 'working' ? t.state : 'idle';
+const unread = t => t.since > (seen[t.id] || 0) && ['needs', 'done'].includes(sectionOf(t));
+const CLI = { claude: 'Claude Code', codex: 'Codex', copilot: 'Copilot', opencode: 'OpenCode', agy: 'Antigravity' };
+const kindName = t => CLI[t.kind] || t.kind;
+
+function age(since) {
+  if (!since) return '';
+  const s = Math.max(0, (Date.now() + skew - since) / 1000);
+  return s < 60 ? 'jetzt' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd';
+}
+
+const COLORS = ['#22a99a', '#e2834a', '#5b8def', '#9b6dd6', '#d9608a', '#5da153', '#c2a032'];
+function avatar(folder) {
+  let n = 0;
+  for (const c of folder) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  const a = el('span', 'avatar', (folder[0] || '?').toUpperCase());
+  a.style.background = COLORS[n % COLORS.length];
+  return a;
+}
+
+// The mark at the end of a row or tile.
+function mark(t) {
+  const s = sectionOf(t);
+  if (s === 'needs') return el('span', 'badge' + (t.state === 'error' ? ' bad' : ''), t.state === 'error' && !t.asking ? 'Fehler' : 'Braucht dich');
+  if (s === 'working') return el('span', 'spin');
+  return unread(t) ? el('span', 'unread') : null;
+}
+
+function row(t, open) {
+  const b = el('button', 'row' + (t.running ? '' : ' off')), body = el('span', 'body'), words = el('span', 'words');
+  const first = el('div'), m = mark(t);
+  first.append(el('b', '', t.folder), el('span', 'name', t.title));
+  words.append(first, el('div', 'sub', [t.asking ? 'Frage am PC' : '', kindName(t)].filter(Boolean).join(' · ')));
+  body.append(words, ...(m ? [m] : []), el('span', 'time', t.running ? age(t.since) : ''));
+  b.append(avatar(t.folder), body);
+  b.onclick = () => open(t.id);
+  return b;
+}
+
+const go = id => { location.hash = id; };
+
+function folders(list) {
+  const map = new Map();
+  for (const t of list) {
+    if (!map.has(t.dir)) map.set(t.dir, []);
+    map.get(t.dir).push(t);
+  }
+  return [...map.values()];
+}
+
+// ---- Inbox and Spaces ----
+
+function drawList() {
+  if (current()) return;
+  const spaces = hashNow() === 'spaces';
+  const q = $('search').value.trim().toLowerCase();
+  const list = tabs.filter(t => !q || `${t.folder} ${t.title} ${kindName(t)}`.toLowerCase().includes(q));
+  const nodes = [];
+  if (spaces) {
+    for (const group of folders(list)) {
+      const box = el('div', 'space'), head = el('header'), tiles = el('div', 'tiles');
+      head.append(avatar(group[0].folder), el('b', '', group[0].folder));
+      for (const t of group) {
+        const tile = el('button', 'tile' + (t.running ? '' : ' off')), foot = el('small'), m = mark(t);
+        foot.append(...(m ? [m] : []), kindName(t));
+        tile.append(el('span', '', t.title), foot);
+        tile.onclick = () => go(t.id);
+        tiles.append(tile);
+      }
+      box.append(head, tiles);
+      nodes.push(box);
+    }
+  } else {
+    for (const [key, name] of SECTIONS) {
+      const group = list.filter(t => sectionOf(t) === key).sort((a, b) => b.since - a.since);
+      if (!group.length) continue;
+      const box = el('div', 'group');
+      box.append(...group.map(t => row(t, go)));
+      nodes.push(el('h2', '', name), box);
+    }
+  }
+  if (!nodes.length) nodes.push(el('p', 'note empty', q ? 'Nichts gefunden' : 'Keine offenen Tabs'));
+  $('items').replaceChildren(...nodes);
+  $('heading').textContent = spaces ? 'Spaces' : 'Inbox';
+  $('toInbox').className = spaces ? '' : 'on';
+  $('toSpaces').className = spaces ? 'on' : '';
+  const needs = tabs.filter(t => sectionOf(t) === 'needs').length;
+  $('count').hidden = !needs;
+  $('count').textContent = needs;
+}
+
+async function readTabs() {
+  const j = await call('tabs');
+  tabs = j.tabs;
+  host = j.host || '';
+  skew = (j.now || Date.now()) - Date.now();
+  drawList();
+}
+
+// ---- Terminal ----
+
+const siblingsOf = id => { const t = tabById(id); return t ? tabs.filter(o => o.dir === t.dir) : []; };
+
+function drawHead() {
+  const id = current(), t = tabById(id), all = siblingsOf(id);
+  $('title').textContent = t?.title || '';
+  $('where').textContent = [t?.folder, host].filter(Boolean).join(' · ');
+  $('dots').replaceChildren(...(all.length > 1 ? all.map(o => el('span', o.id === id ? 'on' : '')) : []));
+  $('map').children[1].className = all.some(o => o.id !== id && sectionOf(o) === 'needs') ? 'alert' : '';
+  if (t && unread(t)) { seen[id] = t.since; localStorage.seen = JSON.stringify(seen); }
+}
+
+const ANSI = ['#22272e', '#f85149', '#3fb950', '#e3b341', '#58a6ff', '#bc8cff', '#39c5cf', '#e6edf3', '#656d76', '#ff7b72', '#56d364', '#f2cc60', '#79c0ff', '#d2a8ff', '#56d4dd', '#f0f6fc'];
+function color(c) {
+  if (c === null) return '';
+  if (typeof c === 'string') return c;
+  if (c < 16) return ANSI[c];
+  if (c >= 232) { const g = 8 + (c - 232) * 10; return `rgb(${g},${g},${g})`; }
+  const n = c - 16, v = i => (i ? 55 + i * 40 : 0);
+  return `rgb(${v(Math.floor(n / 36))},${v(Math.floor(n / 6) % 6)},${v(n % 6)})`;
+}
+
+function paint(text, spans = []) {
+  const nodes = [];
+  let at = 0;
+  for (const [from, to, fg, bg, flags] of spans) {
+    if (from > at) nodes.push(text.slice(at, from));
+    const n = el('span', '', text.slice(from, to)), inverse = flags & 16;
+    const front = color(fg), back = color(bg);
+    n.style.color = inverse ? back || 'var(--term)' : front;
+    n.style.background = inverse ? front || '#e6edf3' : back;
+    if (flags & 1) n.style.fontWeight = '700';
+    if (flags & 2) n.style.opacity = '.6';
+    if (flags & 4) n.style.fontStyle = 'italic';
+    if (flags & 8) n.style.textDecoration = 'underline';
+    nodes.push(n);
+    at = to;
+  }
+  nodes.push(text.slice(at));
+  $('out').replaceChildren(...nodes);
+}
+
+async function readScreen(id) {
+  // The head shows the neighbours and their state: the list is read now and then as well.
+  if (!tabById(id) || polls++ % 4 === 0) await readTabs();
+  const j = await call('screen?id=' + encodeURIComponent(id) + '&rev=' + rev);
+  if (current() !== id) return;
+  drawHead();
+  for (const b of document.querySelectorAll('.bar button')) b.disabled = !j.running;
+  if (!j.running) { rev = 0; $('out').textContent = 'Dieser Tab läuft nicht. Öffne Hearth am PC, dann startet er.'; return; }
+  if (j.text === undefined) return;
+  const box = $('screen');
+  // Follow new output, unless the reader has scrolled up.
+  const atEnd = !rev || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  rev = j.rev;
+  paint(j.text, j.spans);
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+
+// ---- Routing and polling ----
+
 function show(id) {
-  for (const s of ['pair', 'list', 'view']) $(s).hidden = s !== id;
+  for (const s of ['pair', 'home', 'view']) $(s).hidden = s !== id;
+}
+
+function closeSheets() {
+  for (const s of ['compose', 'siblings', 'settings', 'arrows']) $(s).hidden = true;
 }
 
 function route() {
   clearTimeout(timer);
+  closeSheets();
   const id = current();
   if (!token) return show('pair');
-  if (id !== shown) { rev = 0; shown = id; $('out').textContent = ''; $('viewErr').textContent = ''; $('text').value = sessionStorage['draft:' + id] || ''; }
-  show(id ? 'view' : 'list');
-  $('title').textContent = names[id] || '';
+  if (id !== shown) {
+    rev = 0; polls = 0; shown = id;
+    setMod('');
+    $('out').textContent = '';
+    $('viewErr').textContent = $('sendErr').textContent = '';
+    $('text').value = sessionStorage['draft:' + id] || '';
+    resetKeyboard();
+  }
+  show(id ? 'view' : 'home');
+  if (id) drawHead(); else drawList();
   poll();
 }
 
@@ -122,50 +416,111 @@ async function poll() {
   timer = setTimeout(poll, id ? 1000 : 3000);
 }
 
-async function readTabs() {
-  const { tabs } = await call('tabs');
-  const groups = new Map();
-  for (const t of tabs) {
-    names[t.id] = t.title;
-    if (!groups.has(t.dir)) groups.set(t.dir, []);
-    groups.get(t.dir).push(t);
-  }
-  const nodes = [];
-  for (const list of groups.values()) {
-    const h = document.createElement('h2');
-    h.textContent = list[0].folder;
-    nodes.push(h);
-    for (const t of list) {
-      const b = document.createElement('button'), dot = document.createElement('span'), name = document.createElement('span'), info = document.createElement('span');
-      b.className = 'tab' + (t.running ? '' : ' off');
-      dot.className = 'dot ' + (t.asking ? 'waiting' : t.state);
-      name.textContent = t.title;
-      info.className = 'note';
-      info.textContent = !t.running ? 'nicht gestartet' : t.asking ? 'Frage am PC' : { working: 'arbeitet', waiting: 'wartet', done: 'fertig' }[t.state] || '';
-      b.append(dot, name, info);
-      b.onclick = () => { location.hash = t.id; };
-      nodes.push(b);
-    }
-  }
-  if (!nodes.length) { const p = document.createElement('h2'); p.textContent = 'Keine offenen Tabs'; nodes.push(p); }
-  if (!current()) $('tabs').replaceChildren(...nodes);
+// ---- Keys ----
+
+let mod = '';                  // 'ctrl' or 'alt': held for the next character
+let queue = Promise.resolve(); // one request after the other: keys must arrive in their order
+
+function setMod(next) {
+  mod = next;
+  for (const b of document.querySelectorAll('[data-mod]')) b.classList.toggle('on', b.dataset.mod === mod);
 }
 
-async function readScreen(id) {
-  if (!names[id]) await readTabs().catch(() => {});
-  const j = await call('screen?id=' + encodeURIComponent(id) + '&rev=' + rev);
-  if (current() !== id) return;
-  $('title').textContent = names[id] || '';
-  $('go').disabled = !j.running;
-  if (!j.running) { rev = 0; $('out').textContent = 'Dieser Tab läuft nicht. Öffne Hearth am PC, dann startet er.'; return; }
-  if (j.text === undefined) return;
-  const box = $('screen');
-  // Follow new output, unless the reader has scrolled up.
-  const atEnd = !rev || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  rev = j.rev;
-  $('out').textContent = j.text;
-  if (atEnd) box.scrollTop = box.scrollHeight;
+function send(path, body) {
+  const id = current();
+  queue = queue.then(() => call(path, { id, ...body })).then(poll, err => { $('viewErr').textContent = problem(err); });
 }
+
+function typed(text) {
+  if (mod === 'ctrl') {
+    const c = text[0].toUpperCase().charCodeAt(0);
+    if (c >= 64 && c < 96) text = String.fromCharCode(c - 64) + text.slice(1);
+  } else if (mod === 'alt') text = '\x1b' + text;
+  setMod('');
+  send('type', { data: text });
+}
+
+for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => send('key', { key: b.dataset.key });
+// Ctrl and Alt need a character: the keyboard comes up with them.
+for (const b of document.querySelectorAll('[data-mod]')) b.onclick = () => {
+  setMod(mod === b.dataset.mod ? '' : b.dataset.mod);
+  if (mod) $('kbd').focus();
+};
+$('arrowsButton').onclick = () => { $('arrows').hidden = !$('arrows').hidden; };
+
+// The keyboard rewrites words while they are typed, so what changed in the field is sent:
+// backspaces for what went, then what is new.
+let before = '';
+function resetKeyboard() { $('kbd').value = before = ' '; } // the space: something to delete
+$('kbd').oninput = () => {
+  const now = $('kbd').value;
+  let same = 0;
+  while (same < before.length && before[same] === now[same]) same++;
+  const out = '\x7f'.repeat([...before.slice(same)].length) + now.slice(same);
+  before = now;
+  if (out) typed(out);
+  if (!now) resetKeyboard();
+};
+$('kbd').onkeydown = e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  send('key', { key: 'enter' });
+  resetKeyboard();
+};
+$('kbd').onfocus = () => { resetKeyboard(); $('kbdButton').classList.add('on'); };
+$('kbd').onblur = () => $('kbdButton').classList.remove('on');
+// pointerdown would take the focus away from the field before the click.
+for (const b of document.querySelectorAll('.bar button')) b.onpointerdown = e => e.preventDefault();
+$('kbdButton').onclick = () => document.activeElement === $('kbd') ? $('kbd').blur() : $('kbd').focus();
+
+// ---- Sheets ----
+
+for (const s of document.querySelectorAll('.shade')) s.onclick = e => { if (e.target === s) s.hidden = true; };
+
+$('composeButton').onclick = () => { $('compose').hidden = false; $('text').focus(); };
+$('text').oninput = () => { sessionStorage['draft:' + current()] = $('text').value; };
+$('compose').querySelector('form').onsubmit = async e => {
+  e.preventDefault();
+  const id = current(), text = $('text').value;
+  if (!text.trim()) return;
+  $('go').disabled = true;
+  $('sendErr').textContent = '';
+  try {
+    await call('send', { id, text });
+    sessionStorage.removeItem('draft:' + id);
+    if (current() === id) { $('text').value = ''; $('compose').hidden = true; $('screen').scrollTop = $('screen').scrollHeight; }
+  } catch (err) {
+    $('sendErr').textContent = problem(err);
+  }
+  $('go').disabled = false;
+  poll();
+};
+
+$('mapButton').onclick = () => {
+  const box = el('div', 'group');
+  // Replaces the history entry: back goes to the list, not through the neighbours.
+  box.append(...siblingsOf(current()).map(t => row(t, id => { $('siblings').hidden = true; location.replace('#' + id); })));
+  $('siblingList').replaceChildren(box);
+  $('siblings').hidden = false;
+};
+
+// Swipe over the head: the next tab of the same folder.
+let touch = null;
+$('head').ontouchstart = e => { touch = e.touches[0]; };
+$('head').ontouchend = e => {
+  if (!touch) return;
+  const dx = e.changedTouches[0].clientX - touch.clientX;
+  touch = null;
+  const all = siblingsOf(current());
+  const next = all[all.findIndex(t => t.id === current()) + (dx < 0 ? 1 : -1)];
+  if (Math.abs(dx) > 60 && next) location.replace('#' + next.id);
+};
+
+$('gear').onclick = () => {
+  $('hostName').textContent = host ? 'Verbunden mit ' + host : '';
+  $('settings').hidden = false;
+};
+$('unpair').onclick = () => { token = ''; localStorage.removeItem('token'); route(); };
 
 $('pair').querySelector('form').onsubmit = async e => {
   e.preventDefault();
@@ -180,26 +535,9 @@ $('pair').querySelector('form').onsubmit = async e => {
   }
 };
 
-$('text').oninput = () => { sessionStorage['draft:' + current()] = $('text').value; };
-
-$('view').querySelector('form').onsubmit = async e => {
-  e.preventDefault();
-  const id = current(), text = $('text').value;
-  if (!text.trim()) return;
-  $('go').disabled = true;
-  try {
-    await call('send', { id, text });
-    sessionStorage.removeItem('draft:' + id);
-    if (current() === id) { $('text').value = ''; $('screen').scrollTop = $('screen').scrollHeight; }
-  } catch (err) {
-    $('viewErr').textContent = problem(err);
-  }
-  $('go').disabled = false;
-  poll();
-};
-
-for (const b of document.querySelectorAll('[data-key]'))
-  b.onclick = () => call('key', { id: current(), key: b.dataset.key }).then(poll, err => { $('viewErr').textContent = problem(err); });
+$('search').oninput = drawList;
+$('toInbox').onclick = () => { location.hash = ''; };
+$('toSpaces').onclick = () => { location.hash = 'spaces'; };
 
 // In the app: a way back to the address screen.
 if (/HearthApp/.test(navigator.userAgent)) {

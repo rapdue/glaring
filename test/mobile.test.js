@@ -145,3 +145,21 @@ test('the terminal’s own wrapping is undone', async () => {
   mirror.write('a'.repeat(29) + ' tail');
   assert.equal((await mirror.read()).text, 'a'.repeat(29) + ' tail');
 });
+
+test('the colours come with the text, also across joined lines and shortened rules', async () => {
+  const mirror = createMirror(80, 24);
+  mirror.write('● ' + 'word '.repeat(15).trim() + '\r\n  \x1b[31mred\x1b[0m\r\n' + '─'.repeat(80) + '\r\n\x1b[1;38;2;1;2;3mbold\x1b[0m');
+  const { text, spans } = await mirror.read();
+  assert.deepEqual(spans.map(([from, to, ...look]) => [text.slice(from, to), ...look]), [['red', 1, null, 0], ['bold', '#010203', null, 1]]);
+});
+
+test('typed keys go in as they are, and a tab tells since when it is in its state', async t => {
+  const { call, paired, written } = await setup(t);
+  const token = await paired();
+  assert.ok((await call('/tabs', null, token)).body.tabs[0].since > 0);
+  assert.equal((await call('/type', { id: 't1', data: '\x04' }, token)).status, 200);
+  await call('/key', { id: 't1', key: 'shifttab' }, token);
+  assert.deepEqual(written, ['\x04', '\x1b[Z']);
+  assert.equal((await call('/type', { id: 't1', data: 5 }, token)).status, 409);
+  assert.equal((await call('/type', { id: 't2', data: 'x' }, token)).status, 409);
+});

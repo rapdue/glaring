@@ -28,7 +28,7 @@ import java.util.Locale;
 
 /** A window on the phone page of a Hearth server (mobile.js). Only the address is native. */
 public class MainActivity extends Activity {
-    private static final int BACKGROUND = Color.rgb(0x14, 0x16, 0x1a);
+    private static final int BACKGROUND = Color.rgb(0x11, 0x12, 0x14);
     private FrameLayout root;
     private WebView web;
     private String origin = "";

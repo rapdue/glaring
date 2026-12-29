@@ -201,8 +201,11 @@ Read your tabs and send new prompts from the phone, in the same network as the c
    `android/build/hearth.apk` to the phone and install it.
 3. In the app enter the address, then the code from **Show code**.
 
-The phone sees the open tabs, reads them as text and types into them (with Esc, arrows, Enter and
-Ctrl+C for the CLIs' prompts); it cannot open or close tabs. Only paired devices get in (**Unpair all**
+The phone shows an inbox of the open tabs, sorted by what they need (needs you, done, working,
+idle), and the same tabs grouped by folder (Spaces). A tab opens as its terminal, in colour: type
+into it with the keyboard button and the key bar (Esc, Ctrl, Alt, Tab, arrows, Enter, Ctrl+C), write
+a longer prompt with the compose button, swipe the head for the next tab of the folder. It cannot
+open or close tabs. Only paired devices get in (**Unpair all**
 removes them). The connection is plain http: switch it on only in a network you trust, and never
 forward the port to the internet.
 

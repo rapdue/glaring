@@ -246,7 +246,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
         listener.exit(-1);
         return { write() {}, resize() {}, answer() {}, detach() {} };
       }
-      sess = { term, buf: '', listeners: new Set([listener]), cols, rows, dir, records: createRecords() };
+      sess = { term, buf: '', listeners: new Set([listener]), cols, rows, dir, records: createRecords(), since: Date.now() };
       const reader = createStatusReader();
       if (id) sessions.set(id, sess);
       listener.init({ cols, rows, fresh: true });
@@ -337,12 +337,14 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
       if (!s.status) return;
       s.status = undefined;
       s.state = s.cli = '';
+      s.since = Date.now();
       for (const l of s.listeners) if (l.state) l.state('end', false, '');
       return;
     }
     const state = PROGRAM_STATES[r.state], cli = PROGRAM_APPS[r.app] || '';
     const status = { msg: (r.msg || r.title).slice(0, 300), kind: r.kind };
     if (s.status && state === s.state && status.msg === s.status.msg && status.kind === s.status.kind) return;
+    if (state !== s.state) s.since = Date.now();
     s.state = state;
     s.cli = cli || s.cli || '';
     s.status = status;
@@ -368,7 +370,9 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     s.reporting = false;
     s.status = undefined;
     s.cli = state === 'end' ? '' : cli;
-    s.state = state === 'end' ? '' : state;
+    const next = state === 'end' ? '' : state;
+    if (next !== s.state) s.since = Date.now();
+    s.state = next;
     for (const l of s.listeners) if (l.state) l.state(state, false, cli);
     return true;
   }
@@ -396,6 +400,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     let resolve;
     const done = new Promise(r => { resolve = r; });
     const own = s.ask = { shown: { id: ++asked, questions }, resolve };
+    s.since = Date.now();
     for (const l of s.listeners) if (l.questions) l.questions(own.shown, false);
     return { done, cancel: () => { if (s.ask === own) settle(s, { status: 'closed' }); } };
   }
@@ -404,6 +409,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
     const open = s.ask;
     if (!open) return;
     s.ask = null;
+    s.since = Date.now();
     for (const l of s.listeners) if (l.questions) l.questions(null, false, result.status || 'answered');
     open.resolve(result);
   }
@@ -427,7 +433,7 @@ function createPtySessions({ spawn, exists = fs.existsSync, homedir = os.homedir
   // attaches to it, so the size and the flow control stay the windows'.
   function peek(id) {
     const s = sessions.get(id);
-    return s ? { state: s.state || '', asking: !!s.ask } : null;
+    return s ? { state: s.state || '', asking: !!s.ask, since: s.since || 0 } : null;
   }
 
   // The session's screen as a headless terminal, made on the first look and kept up to date from then

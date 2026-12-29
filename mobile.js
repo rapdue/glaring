@@ -22,7 +22,8 @@ const MAX_TEXT = 20000;
 const PAGE = path.join(__dirname, 'mobile', 'index.html');
 
 const hash = token => crypto.createHash('sha256').update(String(token)).digest('hex');
-const KEYS = { esc: '\x1b', enter: '\r', up: '\x1b[A', down: '\x1b[B', ctrlc: '\x03' };
+const KEYS = { esc: '\x1b', enter: '\r', tab: '\t', shifttab: '\x1b[Z', up: '\x1b[A', down: '\x1b[B', right: '\x1b[C', left: '\x1b[D', ctrlc: '\x03' };
+const MAX_TYPED = 1000; // characters of one request from the phone's keyboard
 
 /** IPv4 addresses of this computer that a phone in the same network could use. */
 function lanAddresses(interfaces = os.networkInterfaces()) {
@@ -146,6 +147,7 @@ function createMobile({ file, tabs, sessions, now = Date.now, host = '0.0.0.0', 
         running: !!live,
         state: live?.state || '',
         asking: !!live?.asking,
+        since: live?.since || 0,
       };
     });
   }
@@ -194,7 +196,7 @@ function createMobile({ file, tabs, sessions, now = Date.now, host = '0.0.0.0', 
       return token ? reply(200, { token }) : reply(403, { error: 'wrong or expired code' });
     }
     if (!known(req)) return reply(401, { error: 'not paired' });
-    if (req.method === 'GET' && route === '/tabs') return reply(200, { tabs: tabList() });
+    if (req.method === 'GET' && route === '/tabs') return reply(200, { host: os.hostname(), now: now(), tabs: tabList() });
     // Only tabs that are listed: nothing else can be reached by its id.
     const id = req.method === 'GET' ? url.searchParams.get('id') : String(data.id || '');
     if (!tabs().some(t => t.id === id)) return reply(404, { error: 'no such tab' });
@@ -213,6 +215,11 @@ function createMobile({ file, tabs, sessions, now = Date.now, host = '0.0.0.0', 
       // Full-screen programs ask for the other form of the arrow keys.
       if (mirror?.appCursor) key = key.replace('\x1b[', '\x1bO');
       return mirror && sessions.write(id, key) ? reply(200, { ok: true }) : reply(409, { error: 'not sent' });
+    }
+    // Typed on the phone's keyboard, as it is: Ctrl and Alt combinations included.
+    if (req.method === 'POST' && route === '/type') {
+      const typed = typeof data.data === 'string' ? data.data.slice(0, MAX_TYPED) : '';
+      return typed && sessions.write(id, typed) ? reply(200, { ok: true }) : reply(409, { error: 'not sent' });
     }
     return reply(404, { error: 'not found' });
   }
