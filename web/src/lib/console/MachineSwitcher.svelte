@@ -8,11 +8,12 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Cog from '@lucide/svelte/icons/settings';
+	import Terminal from '@lucide/svelte/icons/terminal';
 	import { t } from '#lib/i18n.svelte.js';
 	import { con } from './store.svelte.js';
 	import { remote, type Signals } from './remote.svelte.js';
 
-	let { onmanage }: { onmanage: (what: 'add' | 'manage') => void } = $props();
+	let { onmanage }: { onmanage: (what: 'add' | 'ssh' | 'manage') => void } = $props();
 
 	let open = $state(false);
 	/** An item was chosen: the focus goes where that leads, not back to the button. */
@@ -21,7 +22,7 @@
 	const local = $derived<Signals>({ unseen: con.unseen, working: con.tabs.some((t) => t.working), needs: con.tabs.some((t) => t.needsYou) });
 	const machines = $derived([
 		{ id: '', name: t.machine_this(), title: '', signals: local },
-		...remote.paired.map((s) => ({ id: s.id, name: remote.name(s), title: s.url, signals: remote.signals[s.id] }))
+		...remote.paired.map((s) => ({ id: s.id, name: remote.name(s), title: s.ssh ? `SSH ${s.ssh.target}` : s.url, signals: remote.signals[s.id] }))
 	]);
 	const current = $derived(machines.find((m) => m.id === remote.current) || machines[0]);
 	// The button: what the machines that are not shown have to tell.
@@ -40,7 +41,7 @@
 			else con.cur?.term.focus();
 		});
 	}
-	function manage(what: 'add' | 'manage') {
+	function manage(what: 'add' | 'ssh' | 'manage') {
 		chosen = true;
 		remote.show('');
 		onmanage(what);
@@ -89,6 +90,7 @@
 			</DropdownMenu.RadioGroup>
 			<DropdownMenu.Separator class="mx-1.5 my-1.5 h-px bg-line-2" />
 			<DropdownMenu.Item class={item} onSelect={() => manage('add')} data-machine-add><Plus class="size-4 flex-none text-dim" />{t.machine_add()}</DropdownMenu.Item>
+			<DropdownMenu.Item class={item} onSelect={() => manage('ssh')} data-machine-add-ssh><Terminal class="size-4 flex-none text-dim" />{t.machine_add_ssh()}</DropdownMenu.Item>
 			<DropdownMenu.Item class={item} onSelect={() => manage('manage')} data-machine-manage><Cog class="size-4 flex-none text-dim" />{t.machine_manage()}</DropdownMenu.Item>
 		</DropdownMenu.Content>
 	</DropdownMenu.Portal>

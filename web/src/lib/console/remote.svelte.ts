@@ -17,6 +17,13 @@ export type RemoteServer = {
 	/** Which of the two has the older version. */
 	behind: '' | 'server' | 'local';
 	update: { state: '' | 'running' | 'done' | 'failed'; log: string };
+	/** Reached over SSH: what was typed, and how the connection is. */
+	ssh: {
+		target: string;
+		state: '' | 'connecting' | 'installing' | 'starting' | 'pairing' | 'up' | 'error';
+		error: string;
+		detail: string;
+	} | null;
 };
 
 export type RemoteState = {
@@ -66,7 +73,7 @@ class Remote {
 	/** Per server, as its page tells. */
 	signals = $state<Record<string, Signals>>({});
 	/** Set to open the settings of the servers: 'add' goes to the address of a new one. */
-	manage = $state<'' | 'add' | 'manage'>('');
+	manage = $state<'' | 'add' | 'ssh' | 'manage'>('');
 
 	get servers() {
 		return this.state?.servers || [];
@@ -87,12 +94,13 @@ class Remote {
 		localStorage.consoleRemote = id;
 	}
 	host(s: RemoteServer) {
-		return hostOf(s.url);
+		return s.ssh ? s.ssh.target : hostOf(s.url);
 	}
 	/** Short, unless two servers would then be named alike. */
 	name(s: RemoteServer) {
-		const short = shortOf(s.url);
-		return this.servers.some((o) => o.id !== s.id && shortOf(o.url) === short) ? hostOf(s.url) : short;
+		const shortName = (o: RemoteServer) => (o.ssh ? o.ssh.target.split('@').pop()!.split('.')[0] : shortOf(o.url));
+		const short = shortName(s);
+		return this.servers.some((o) => o.id !== s.id && shortName(o) === short) ? this.host(s) : short;
 	}
 	get unseen() {
 		return this.paired.reduce((n, s) => n + (this.signals[s.id]?.unseen || 0), 0);
@@ -104,7 +112,7 @@ class Remote {
 			/* keep */
 		}
 	}
-	async act(action: 'pair' | 'cancel' | 'forget' | 'update', arg: { url?: string; id?: string } = {}) {
+	async act(action: 'pair' | 'cancel' | 'forget' | 'update' | 'ssh' | 'reconnect', arg: { url?: string; id?: string; target?: string } = {}) {
 		this.state = await post<RemoteState>('remoteact', { action, ...arg });
 		if (action === 'forget' && arg.id) {
 			if (this.#chosen === arg.id) this.show('');

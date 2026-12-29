@@ -147,6 +147,7 @@ On the server:
 | Command | Does |
 | --- | --- |
 | `glaring setup-link` | A new link to register a passkey, also when all are lost |
+| `glaring pair-code` | A code that pairs one Glaring, once, within 2 minutes ([over SSH](#a-linux-machine-over-ssh) it is made for you) |
 | `glaring update` | Installs the newest release and restarts; running terminals end, the AI CLIs resume |
 | `glaring status`, `logs`, `restart` | The service |
 
@@ -189,6 +190,36 @@ A server's page is the server's own UI, loaded through a further port of your Gl
 computer reaches, one per server, so it cannot touch your local terminals or those of another server. It works where Glaring is opened on the
 computer it runs on (desktop app, `localhost`). When the versions differ, the page says so and offers
 to update the server (`glaring update`, which ends the terminals there).
+
+### A Linux machine over SSH
+
+A Linux machine you can already reach with `ssh` needs no domain, no root and no open port. On your
+computer: the machine button → *Add machine via SSH*, enter `user@host` or a name from your SSH config.
+
+Your system's `ssh` is used, so your keys, agent and `~/.ssh/config` apply (set the port there).
+**Keys only**: nothing can ask for a password. Host keys are checked strictly: connect to a new
+machine once with `ssh` in a terminal and compare its fingerprint, otherwise it is refused.
+
+Glaring then
+
+1. installs itself into `~/.local/share/glaring-ssh` when it is not there: it copies its own files
+   over the connection (same version on both sides), downloads Node.js if there is none new enough
+   (checksum verified, and its folder is added at the end of `PATH` in `~/.profile`) and runs
+   `npm install`. The machine needs `python3`, `make` and `g++` (`apt install build-essential python3`),
+   `curl` or `wget`, internet access to nodejs.org and npm, and `git` for the git view;
+2. starts it on `127.0.0.1` only, behind the login of a remote server, so other users of the machine
+   get nothing;
+3. keeps a port forward to it and pairs with a code made on the machine over SSH.
+
+A lost connection is made again by itself; a refused login or host key is not retried. Quitting
+Glaring ends the SSH connection only: the server and its terminals keep running, until the machine
+restarts (the next connection starts it again). *Remove* also leaves them there; to remove them too,
+run on the machine `kill $(cat ~/.local/share/glaring-ssh/pid); rm -rf ~/.local/share/glaring-ssh`.
+*Update server* copies your Glaring's version over again and restarts it.
+
+An installation made by `install/linux.sh` is used as it is, not changed: connect as its user
+(`glaring` or `hearth`) or as root. It must have `pair-code` (the release that brings SSH or newer).
+Windows and macOS machines cannot be added this way.
 
 ## Cloudflare Tunnel
 
@@ -246,6 +277,8 @@ Found a problem? See [SECURITY.md](SECURITY.md).
 | `GLARING_ID` | `hearth` | Id of the server: names its list of open tabs. Only one server per id runs. The desktop app uses `hearth` too, so it shares the tabs of `npm start`; start a second server with another id (`.\start.ps1 -Id dev`). |
 | `GLARING_DATA` | see below | Folder of the database |
 | `GLARING_HOSTS` | | Extra host names to answer, comma separated (`.lan` allows all subdomains) |
+| `GLARING_SSH` | `ssh` | The ssh program for [machines over SSH](#a-linux-machine-over-ssh) |
+| `GLARING_SSH_CONFIG` | | An SSH config file instead of your own |
 | `GLARING_PUBLIC_URL` | | Address of a [remote server](#remote-server), e.g. `https://glaring.example.ch`: switches the passkey login on |
 | `GLARING_PORT` | random | Desktop app: fixed port of its own server |
 | `GLARING_STANDALONE` | | Desktop app: `1` never connects to a running `npm start` server |

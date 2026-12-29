@@ -4,10 +4,11 @@
 	import { t } from '#lib/i18n.svelte.js';
 	import { settings } from '#lib/settings.svelte.js';
 	import { remote } from './remote.svelte.js';
+	import { sshStatus } from './ssh-status.js';
 	import MachineSwitcher from './MachineSwitcher.svelte';
 	import RemoteFrame from './RemoteFrame.svelte';
 
-	let { onmanage }: { onmanage: (what: 'add' | 'manage') => void } = $props();
+	let { onmanage }: { onmanage: (what: 'add' | 'ssh' | 'manage') => void } = $props();
 
 	const server = $derived(remote.paired.find((s) => s.id === remote.current));
 	const version = $derived(remote.state?.version || '');
@@ -49,6 +50,9 @@
 			<div class="ml-auto flex min-w-0 items-center gap-2 text-[11.5px] text-warn">
 				{#if server.update.state === 'running'}
 					<span class="truncate" data-remote-updating>{t.remote_updating()}</span>
+				{:else if server.ssh && server.ssh.state !== 'up' && server.ssh.state !== ''}
+					<span class="truncate {server.ssh.state === 'error' ? '' : 'text-dim'}" title={server.ssh.detail} data-remote-ssh>{sshStatus(server.ssh)}</span>
+					{#if server.ssh.state === 'error'}<button class={btn} onclick={() => remote.act('reconnect', { id: server.id })} data-remote-reconnect>{t.remote_reconnect()}</button>{/if}
 				{:else if !server.reachable && server.serverVersion === ''}
 					<span class="truncate text-dim">{t.connecting()}</span>
 				{:else if !server.reachable}

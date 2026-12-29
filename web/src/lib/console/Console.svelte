@@ -80,7 +80,7 @@
 	const toggle = (p: SidePage) => go(sidePage === p ? '' : p, con.gitRepo);
 	// Machines can be paired: not on a server, not in a server's page here, not in a page window.
 	const machines = $derived(!embedded && !settings.env.remote && !solo);
-	function manageMachines(what: 'add' | 'manage') {
+	function manageMachines(what: 'add' | 'ssh' | 'manage') {
 		remote.manage = what;
 		go('settings', con.gitRepo);
 	}

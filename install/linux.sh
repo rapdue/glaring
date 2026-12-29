@@ -99,18 +99,18 @@ WantedBy=default.target
 UNIT
 sed "s/@NAME@/$NAME/g" > /usr/local/bin/glaring <<'CMD'
 #!/bin/sh
-# glaring setup-link | update [--ref REF] | status | logs | restart
+# glaring setup-link | pair-code | update [--ref REF] | status | logs | restart
 # --pty: what runs as that user, which the AI agents can change, never gets the terminal of root.
 [ "$(id -un)" = @NAME@ ] || exec runuser --pty -u @NAME@ -- "$0" "$@"
 export HOME="$(getent passwd @NAME@ | cut -d: -f6)" XDG_RUNTIME_DIR="/run/user/$(id -u)"
 cd "$HOME/@NAME@" || exit 1
 case "$1" in
-  setup-link) set -a; . "$HOME/.config/@NAME@/server.env"; set +a; exec node server.js setup-link ;;
+  setup-link|pair-code) set -a; . "$HOME/.config/@NAME@/server.env"; set +a; exec node server.js "$1" ;;
   update) shift; exec bash install/update.sh "$@" ;;
   status) exec systemctl --user status @NAME@ ;;
   restart) exec systemctl --user restart @NAME@ ;;
   logs) exec journalctl --user -u @NAME@ -n 100 ;;
-  *) echo 'Usage: glaring setup-link | update | status | restart | logs' >&2; exit 2 ;;
+  *) echo 'Usage: glaring setup-link | pair-code | update | status | restart | logs' >&2; exit 2 ;;
 esac
 CMD
 chmod 755 /usr/local/bin/glaring

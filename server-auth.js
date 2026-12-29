@@ -61,6 +61,8 @@ function createGate({ auth, hookToken, onRevoked, onRemoved = () => {}, now = Da
       // id it asks with cannot be guessed, so asking does not count as an attempt.
       if (path === '/auth/pair/start') return reply(res, 200, auth.startPairing(p.label));
       if (path === '/auth/pair/poll') return reply(res, 200, auth.pollPairing(p.id));
+      // With a code made on this machine's command line (a Glaring that came over SSH).
+      if (path === '/auth/pair/redeem') return reply(res, 200, auth.redeemPairCode(p.code, p.label));
       // A paired Glaring works in the terminals; who may log in is decided in a browser.
       if (current?.paired && ['/auth/register/options', '/auth/register', '/auth/devices/remove', '/auth/pair/approve'].includes(path))
         return reply(res, 403, { error: 'Not with a paired Glaring: open the server in a browser' });

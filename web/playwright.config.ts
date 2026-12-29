@@ -22,6 +22,8 @@ export default defineConfig({
 		url: `http://localhost:${PORT}/api/settings`,
 		reuseExistingServer: false,
 		env: { PORT: String(PORT), GLARING_ID: 'e2e', GLARING_DATA: DATA,
+			// No test connects anywhere over SSH (ssh.e2e.ts).
+			GLARING_SSH: 'glaring-no-such-ssh',
 			// Answering the question about hooks must not write into the real configuration of the CLIs.
 			CLAUDE_CONFIG_DIR: path.join(DATA, 'claude'), CODEX_HOME: path.join(DATA, 'codex'), COPILOT_HOME: path.join(DATA, 'copilot') }
 	}

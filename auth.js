@@ -10,6 +10,8 @@ const CEREMONY_TTL = 5 * 60 * 1000;
 // Pairing another Glaring: the code it shows is entered here by somebody who is logged in.
 const PAIR_TTL = 10 * 60 * 1000;
 const MAX_PAIRINGS = 5;
+// A code made on the command line of the server (pair-code), used by the Glaring that asked for it.
+const PAIR_CODE_TTL = 2 * 60 * 1000;
 // No letters and digits that look alike.
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 const cleanCode = code => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -106,6 +108,18 @@ function createAuth({ store, url, now = Date.now }) {
       if (!p.passkey) return { waiting: true };
       pairings.delete(String(id));
       return openSession(p.passkey, p.label, true);
+    },
+    /** For somebody with a shell on the server: a code that pairs one Glaring, once. */
+    createPairCode() {
+      const code = random();
+      db.addPairCode(hash(code), now() + PAIR_CODE_TTL, now());
+      return code;
+    },
+
+    /** {token} for a code of createPairCode. No passkey stands behind it: removed in the list of logins. */
+    redeemPairCode(code, label) {
+      if (!db.takePairCode(hash(code), now())) throw new Error('Wrong or expired code');
+      return openSession('', String(label || '').slice(0, 100), true);
     },
     setupValid,
     session,

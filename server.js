@@ -180,6 +180,8 @@ const api = {
   // pair (with the server's url), cancel, forget and update (a server by its id, to this version).
   async remoteact(p) {
     if (p.action === 'pair') return remoteLink.pair(p.url);
+    if (p.action === 'ssh') return remoteLink.addSsh(p.target);
+    if (p.action === 'reconnect') return remoteLink.reconnect(p.id);
     if (p.action === 'cancel') return remoteLink.cancel();
     if (p.action === 'forget') return remoteLink.forget(p.id);
     if (p.action === 'update') return remoteLink.update(p.id);
@@ -1006,6 +1008,9 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => session.detach());
 });
 
+// The ssh connections this Glaring started end with it.
+process.on('exit', () => remoteLink.close());
+
 // Started directly (node server.js) it listens on PORT; the desktop app (electron/main.js) calls start() itself.
 // Listeners. The main one (start) may require a token: the desktop app passes one and sets it as
 // cookie in its window, so nothing else on this machine can use the app's server. Browser access
@@ -1102,6 +1107,12 @@ if (require.main === module) for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) 
 if (require.main === module && process.argv[2] === 'setup-link') {
   if (!auth) { console.error('Set GLARING_PUBLIC_URL to the address of this server.'); process.exit(1); }
   console.log(`Open this within 15 minutes to register a passkey:\n\n  ${auth.createSetupLink().url}\n`);
+  process.exit(0);
+}
+// `node server.js pair-code`, on the server itself: a code another Glaring pairs with, once.
+if (require.main === module && process.argv[2] === 'pair-code') {
+  if (!auth) { console.error('Set GLARING_PUBLIC_URL to the address of this server.'); process.exit(1); }
+  console.log(`Valid for 2 minutes, once:\n\n  ${auth.createPairCode()}\n`);
   process.exit(0);
 }
 if (require.main === module) start().then(p => {

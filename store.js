@@ -57,6 +57,7 @@ function openStore(file) {
     create table if not exists passkeys (id text primary key, public_key blob not null, counter integer not null, name text not null, created integer not null, used integer not null);
     create table if not exists logins (hash text primary key, passkey text not null, label text not null, created integer not null, used integer not null);
     create table if not exists setup_links (hash text primary key, expires integer not null);
+    create table if not exists pair_codes (hash text primary key, expires integer not null);
     -- logins that are a paired Glaring (auth.js), not a browser
     create table if not exists paired_logins (hash text primary key);
   `);
@@ -93,6 +94,9 @@ function openStore(file) {
     takeSetup: db.prepare(`delete from setup_links where hash = ?`),
     revokeSetups: db.prepare(`delete from setup_links`),
     dropSetups: db.prepare(`delete from setup_links where expires <= ?`),
+    addPairCode: db.prepare(`insert into pair_codes (hash, expires) values (?, ?)`),
+    takePairCode: db.prepare(`delete from pair_codes where hash = ? and expires > ?`),
+    dropPairCodes: db.prepare(`delete from pair_codes where expires <= ?`),
     addPasskey: db.prepare(`insert into passkeys (id, public_key, counter, name, created, used) values (?, ?, ?, ?, ?, ?)`),
     passkey: db.prepare(`select id, public_key as publicKey, counter, name, created, used from passkeys where id = ?`),
     passkeys: db.prepare(`select id, name, created, used from passkeys order by created`),
@@ -113,6 +117,9 @@ function openStore(file) {
     // true for the one caller that used the link up.
     takeSetup: hash => a.takeSetup.run(hash).changes === 1,
     revokeSetups() { a.revokeSetups.run(); },
+    addPairCode(hash, expires, now) { a.dropPairCodes.run(now); a.addPairCode.run(hash, expires); },
+    // true for the one caller that used the code up.
+    takePairCode: (hash, now) => a.takePairCode.run(hash, now).changes === 1,
     addPasskey({ id, publicKey, counter, name, at }) { a.addPasskey.run(id, publicKey, counter, name, at, at); },
     passkey: id => a.passkey.get(id) || null,
     passkeys: () => a.passkeys.all(),
