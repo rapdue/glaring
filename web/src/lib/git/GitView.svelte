@@ -332,7 +332,6 @@
 			bind:value={input}
 			onkeydown={(e) => e.key === 'Enter' && (repo = input.trim())}
 		/>
-		<button class="gbtn" onclick={() => (repo = input.trim())}>{t.open()}</button>
 		<button class="gbtn !px-2" title={t.prev_change()} onclick={() => jump(-1)}><ChevronUp class="size-4" /></button>
 		<button class="gbtn !px-2" title={t.next_change()} onclick={() => jump(1)}><ChevronDown class="size-4" /></button>
 		<button class="gbtn {mode === 'uni' ? '!border-blue !bg-blue !text-white hover:!bg-blue-hover' : ''}" title={t.diff_mode_tip()} onclick={() => settings.set('diffMode', mode === 'sbs' ? 'uni' : 'sbs')}
