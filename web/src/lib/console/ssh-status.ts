@@ -9,6 +9,7 @@ export function sshStatus(ssh: NonNullable<RemoteServer['ssh']>) {
 		starting: t.ssh_starting,
 		pairing: t.ssh_pairing,
 		'error-nossh': t.ssh_error_nossh,
+		'error-root': t.ssh_error_root,
 		'error-hostkey-unknown': t.ssh_error_hostkey_unknown,
 		'error-hostkey-changed': t.ssh_error_hostkey_changed,
 		'error-auth': t.ssh_error_auth,

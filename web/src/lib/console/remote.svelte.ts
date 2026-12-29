@@ -112,7 +112,7 @@ class Remote {
 			/* keep */
 		}
 	}
-	async act(action: 'pair' | 'cancel' | 'forget' | 'update' | 'ssh' | 'reconnect', arg: { url?: string; id?: string; target?: string } = {}) {
+	async act(action: 'pair' | 'cancel' | 'forget' | 'update' | 'ssh' | 'reconnect' | 'allowroot', arg: { url?: string; id?: string; target?: string } = {}) {
 		this.state = await post<RemoteState>('remoteact', { action, ...arg });
 		if (action === 'forget' && arg.id) {
 			if (this.#chosen === arg.id) this.show('');

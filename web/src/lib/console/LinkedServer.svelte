@@ -67,7 +67,8 @@
 				<button class={btn} onclick={() => remote.show(s.id)} data-remote-show>{t.open()}</button>
 			{/if}
 			{#if s.ssh}
-				{#if s.ssh.state === 'error' || s.ssh.state === ''}<button class={btn} onclick={() => remote.act('reconnect', { id: s.id })} data-remote-reconnect>{t.remote_reconnect()}</button>{/if}
+				{#if s.ssh.error === 'root'}<button class={btn} onclick={() => remote.act('allowroot', { id: s.id })} data-remote-allowroot>{t.ssh_allow_root()}</button>
+				{:else if s.ssh.state === 'error' || s.ssh.state === ''}<button class={btn} onclick={() => remote.act('reconnect', { id: s.id })} data-remote-reconnect>{t.remote_reconnect()}</button>{/if}
 			{:else if !s.paired}
 				<button class={btn} disabled={busy || !!info.pairing} onclick={() => run('pair', { url: s.url })} data-remote-again>{t.remote_pair_again()}</button>
 			{/if}

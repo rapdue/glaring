@@ -115,6 +115,7 @@ const PROBE = `${PRELUDE}main() {
     return 0
   fi
   [ -f "$R/app/package.json" ] && out version "$(version_of "$R/app/package.json")"
+  [ "$(id -u)" = 0 ] && out root 1
   return 0
 }
 main </dev/null; exit $?
@@ -317,9 +318,10 @@ function createSsh({ version, appDir = __dirname, run = process.env.GLARING_SSH 
     /**
      * Makes sure Glaring runs on the target. Installs it when there is none; upgrade: replaces an
      * older one installed this way. Never touches an installation of install/linux.sh.
+     * allowRoot: the user agreed to install it for root, where it and all it starts run as root.
      * Returns {mode: 'managed'|'system', origin, port, pid}.
      */
-    async ensure(target, { upgrade = false, onStep = () => {} } = {}) {
+    async ensure(target, { upgrade = false, allowRoot = false, onStep = () => {} } = {}) {
       onStep('connecting');
       const { said } = await script(target, PROBE);
       if (said.system) {
@@ -329,6 +331,7 @@ function createSsh({ version, appDir = __dirname, run = process.env.GLARING_SSH 
         if (!/^\d{1,5}$/.test(said.port || '')) throw new SshError('system-unreadable', said.system);
         return { mode: 'system', origin, port: Number(said.port), pid: 0 };
       }
+      if (!said.version && said.root && !allowRoot) throw new SshError('root');
       if (!said.version || (upgrade && compareVersions(version, said.version) > 0)) {
         onStep('installing');
         await script(target, INSTALL, { payload: bundle(appDir), timeout: 15 * 60 * 1000 });

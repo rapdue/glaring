@@ -221,6 +221,7 @@ run on the machine `kill $(cat ~/.local/share/glaring-ssh/pid); rm -rf ~/.local/
 
 An installation made by `install/linux.sh` is used as it is, not changed: connect as its user
 (`glaring` or `hearth`) or as root. It must have `pair-code` (the release that brings SSH or newer).
+Where you connect as `root` to a machine without Glaring, it asks first: everything would run as root.
 Windows and macOS machines cannot be added this way.
 
 ## Cloudflare Tunnel

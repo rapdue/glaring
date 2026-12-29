@@ -30,6 +30,7 @@
 	let err = $state('');
 	let msg = $state('');
 	let gbusy = $state('');
+	let gslow = $state(''); // the repository whose fetch, pull or push takes long
 	let gout = $state('');
 	let opsCol = $state(localStorage.gc !== '0');
 	let commitCol = $state(localStorage.cc !== '0');
@@ -163,15 +164,26 @@
 	async function gitOp(op: string) {
 		gbusy = op;
 		gout = `git ${op} …`;
+		const at = repo;
+		const slow = setTimeout(() => (gslow = at), 6000);
 		let r: { ok?: boolean; cmd?: string; output?: string; error?: string };
 		try {
 			r = await post('gitop', { repo, op });
 		} catch (e) {
 			r = { ok: false, output: e instanceof Error ? e.message : String(e) };
 		}
-		gbusy = '';
+		clearTimeout(slow);
+		gbusy = gslow = '';
 		gout = (r.ok ? '✓ ' : '✗ ') + (r.cmd || '') + '\n' + (r.output || r.error || '');
 		await refresh();
+	}
+
+	async function cancelGitOp() {
+		try {
+			await post('gitcancel', { repo: gslow });
+		} catch (e) {
+			fail(e);
+		}
 	}
 
 	async function doCommit() {
@@ -390,6 +402,12 @@
 								<div class="text-xs text-err">{t.no_upstream_long()}</div>
 							{/if}
 							{#key repo}<GitAuthor {repo} />{/key}
+							{#if gslow}
+								<div class="mt-2 flex items-center gap-2 rounded-lg border border-line bg-background px-2.5 py-2 text-[11px] text-dim" data-git-slow>
+									<span class="min-w-0 flex-1">{t.git_slow()}</span>
+									<button class="gbtn flex-none" onclick={cancelGitOp} data-git-cancel>{t.git_cancel()}</button>
+								</div>
+							{/if}
 							{#if gout}<pre class="mt-2 mb-0 max-h-[120px] overflow-auto rounded-lg border border-line bg-background px-2.5 py-2 font-mono text-[11px] whitespace-pre-wrap text-foreground/80">{gout}</pre>{/if}
 						</div>
 					{/if}

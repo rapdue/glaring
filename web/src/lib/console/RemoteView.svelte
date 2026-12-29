@@ -52,7 +52,8 @@
 					<span class="truncate" data-remote-updating>{t.remote_updating()}</span>
 				{:else if server.ssh && server.ssh.state !== 'up' && server.ssh.state !== ''}
 					<span class="truncate {server.ssh.state === 'error' ? '' : 'text-dim'}" title={server.ssh.detail} data-remote-ssh>{sshStatus(server.ssh)}</span>
-					{#if server.ssh.state === 'error'}<button class={btn} onclick={() => remote.act('reconnect', { id: server.id })} data-remote-reconnect>{t.remote_reconnect()}</button>{/if}
+					{#if server.ssh.error === 'root'}<button class={btn} onclick={() => remote.act('allowroot', { id: server.id })} data-remote-allowroot>{t.ssh_allow_root()}</button>
+					{:else if server.ssh.state === 'error'}<button class={btn} onclick={() => remote.act('reconnect', { id: server.id })} data-remote-reconnect>{t.remote_reconnect()}</button>{/if}
 				{:else if !server.reachable && server.serverVersion === ''}
 					<span class="truncate text-dim">{t.connecting()}</span>
 				{:else if !server.reachable}

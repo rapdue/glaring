@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { demoRepo, saveSettings, tempDir } from './helpers';
 
@@ -77,4 +78,36 @@ test('a repo clicked in the folders view opens the git view without adding a sec
 	await page.locator(`[data-page=folders] [data-path$="${path.basename(dir)}"]`).click();
 	await expect(page.locator('[data-main=git]')).toBeVisible();
 	await expect(page.locator('.grp')).toHaveCount(sections);
+});
+
+test('git view: a fetch that hangs says so and can be cancelled', async ({ page }) => {
+	const { dir, git } = demoRepo();
+	// A remote that accepts and never answers, like a sign-in nobody completes.
+	let open = 0;
+	const server = net.createServer((s) => {
+		open++;
+		s.on('error', () => {});
+		s.on('close', () => open--);
+		s.resume();
+	});
+	await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+	try {
+		git('remote', 'add', 'origin', `http://127.0.0.1:${(server.address() as net.AddressInfo).port}/slow.git`);
+		// The buttons are there for a branch with an upstream only.
+		git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+		git('branch', '--set-upstream-to=origin/main');
+		await page.goto('/?git=' + encodeURIComponent(dir));
+		await page.getByRole('button', { name: /^Git operations/ }).click();
+		await page.locator('[data-op=fetch]').click();
+		await expect(page.locator('[data-git-slow]')).toBeVisible({ timeout: 15_000 });
+		expect(open).toBeGreaterThan(0);
+		await page.locator('[data-git-cancel]').click();
+		await expect(page.locator('[data-git-slow]')).toBeHidden();
+		await expect(page.locator('[data-gitview] pre').filter({ hasText: 'git fetch' })).toContainText('Cancelled.');
+		await expect(page.locator('[data-op=fetch]')).toBeEnabled();
+		// git's helper processes are gone too: nothing holds the connection any more.
+		await expect.poll(() => open).toBe(0);
+	} finally {
+		server.close();
+	}
 });

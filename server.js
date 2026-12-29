@@ -82,6 +82,36 @@ async function vscodeCli() {
   return vscodeCliCache;
 }
 
+// Fetch, pull and push talk to a remote and can wait for a sign-in that nobody sees. git hands
+// that to helper processes, so stopping one of these means stopping the whole process tree.
+const gitOps = new Map(); // repository -> stop(why)
+function killTree(child) {
+  if (WIN) execFile('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true }, () => {});
+  else try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ }
+}
+function runGitOp(repo, args, timeout = 120000) {
+  const key = path.resolve(repo), cmd = 'git ' + args.join(' ');
+  if (gitOps.has(key)) return { ok: false, cmd, output: 'A fetch, pull or push is already running for this repository.' };
+  return new Promise(resolve => {
+    const child = spawn('git', args, { cwd: repo, detached: !WIN, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+    let out = '', stopped = '';
+    const add = d => { out = (out + d).slice(-1e6); };
+    child.stdout.setEncoding('utf8').on('data', add);
+    child.stderr.setEncoding('utf8').on('data', add);
+    const stop = why => { stopped = why; killTree(child); return true; };
+    const timer = setTimeout(stop, timeout, `Stopped after ${timeout / 1000} seconds.`);
+    const done = (code, error) => {
+      clearTimeout(timer);
+      gitOps.delete(key);
+      const text = [out.trim(), stopped, error].filter(Boolean).join('\n');
+      resolve({ ok: code === 0 && !stopped, cmd, output: text || (code === 0 ? 'OK' : `git ended with code ${code}`) });
+    };
+    child.once('error', e => done(1, e.message));
+    child.once('close', code => done(code));
+    gitOps.set(key, stop);
+  });
+}
+
 function git(cwd, args) {
   return new Promise((resolve, reject) => {
     // GIT_OPTIONAL_LOCKS=0: reading (status, also the git view's auto-refresh every 3 s) never
@@ -184,6 +214,7 @@ const api = {
     if (p.action === 'pair') return remoteLink.pair(p.url);
     if (p.action === 'ssh') return remoteLink.addSsh(p.target);
     if (p.action === 'reconnect') return remoteLink.reconnect(p.id);
+    if (p.action === 'allowroot') return remoteLink.allowRoot(p.id);
     if (p.action === 'cancel') return remoteLink.cancel();
     if (p.action === 'forget') return remoteLink.forget(p.id);
     if (p.action === 'update') return remoteLink.update(p.id);
@@ -355,11 +386,9 @@ const api = {
       try { await git(q.repo, ['rev-parse', '--abbrev-ref', '@{u}']); } catch { hasUp = false; }
       if (!hasUp) args = ['push', '-u', 'origin', 'HEAD'];
     }
-    return new Promise(resolve => {
-      execFile('git', args, { cwd: q.repo, timeout: 120000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } },
-        (err, stdout, stderr) => resolve({ ok: !err, cmd: 'git ' + args.join(' '), output: ((stdout || '') + (stderr || '')).trim() || (err ? err.message : 'OK') }));
-    });
+    return runGitOp(q.repo, args);
   },
+  gitcancel(q) { return { ok: !!gitOps.get(path.resolve(q.repo))?.('Cancelled.') }; },
   // Who a commit in this repository is made as, per field: the value in use, whether it is set in
   // the repository itself, and what it would inherit (git's global or system settings) without that.
   async gitauthor(q) {
@@ -905,7 +934,7 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);

@@ -343,7 +343,7 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     const stale = () => link.run !== run || !find(id);
     link.state = 'connecting';
     try {
-      const info = await ssh.ensure(s.ssh, { upgrade, onStep: step => { if (!stale()) link.state = step; } });
+      const info = await ssh.ensure(s.ssh, { upgrade, allowRoot: !!s.root, onStep: step => { if (!stale()) link.state = step; } });
       if (stale()) return;
       const tunnel = await ssh.tunnel(s.ssh, info);
       if (stale()) return tunnel.close();
@@ -398,6 +398,13 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
       connect(id, { pairAgain: true });
     }
     return status();
+  }
+
+  // The user confirmed the warning: Glaring may be installed for root on this machine.
+  function allowRoot(id) {
+    const s = find(id);
+    if (s?.ssh) replace({ ...s, root: true });
+    return reconnect(id);
   }
 
   // ---- the servers' state ----
@@ -480,6 +487,7 @@ function createRemoteLink({ file, version, name = os.hostname(), pollEvery = POL
     update: updateServer,
     addSsh,
     reconnect,
+    allowRoot,
     // SSH connects in the background: a machine that is off must not hold up the start.
     restore: () => Promise.all(load().map(s => open(s.id).then(() => (s.ssh ? void connect(s.id) : check(s.id))).catch(e => { error = e.message; }))),
     close() {

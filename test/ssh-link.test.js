@@ -122,9 +122,10 @@ test('a pairing code works once, and not after two minutes', () => {
 function fakeSsh() {
   const fake = {
     calls: [], fail: null, tunnels: [],
-    async ensure(target, { upgrade }) {
+    async ensure(target, { upgrade, allowRoot }) {
       fake.calls.push(upgrade ? 'upgrade' : 'ensure');
       if (fake.fail) throw fake.fail;
+      if (fake.root && !allowRoot) throw new SshError('root');
       return { mode: 'managed', origin: `http://localhost:${port}`, port, pid: 1 };
     },
     async pairCode() {
@@ -200,6 +201,25 @@ test('an SSH machine is paired by its own code, reconnects, and goes away', asyn
     await link.forget(one().id);
     assert.equal(last.open, false);
     assert.ok(!fs.existsSync(file));
+  } finally { link.close(); }
+});
+
+test('nothing is installed for root before the user agreed', async () => {
+  const file = path.join(dir('local'), 'remote.json');
+  const ssh = fakeSsh();
+  ssh.root = true;
+  const link = createRemoteLink({ file, version: VERSION, ssh, retry: [50] });
+  const one = () => link.status().servers[0];
+  try {
+    link.addSsh('root@box');
+    await until(() => one().ssh.error === 'root', 'asked');
+    await new Promise(r => setTimeout(r, 200));
+    assert.deepEqual(ssh.calls, ['ensure']);
+    link.reconnect(one().id);
+    await until(() => ssh.calls.length === 2 && one().ssh.error === 'root', 'asked again');
+    link.allowRoot(one().id);
+    await until(() => one().ssh.state === 'up', 'up');
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).servers[0].root, true);
   } finally { link.close(); }
 });
 
