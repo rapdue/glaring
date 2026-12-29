@@ -134,7 +134,7 @@ if [ "$CADDY" = 1 ]; then
   fi
   FILE=/etc/caddy/Caddyfile
   # Only the file of the package (its welcome page) or one written here is replaced.
-  if [ ! -e $FILE ] || grep -qE '^# Glaring|/usr/share/caddy' $FILE; then
+  if [ ! -e $FILE ] || grep -qE '^# (Glaring|Hearth)|/usr/share/caddy' $FILE; then
     printf '# Glaring\n%s {\n\treverse_proxy 127.0.0.1:%s%s\n}\n' "$DOMAIN" "$PORT" "$TLS" > $FILE
     systemctl enable -q caddy
     systemctl restart caddy
