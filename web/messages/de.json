@@ -87,7 +87,7 @@
 	"notify_question": "Hat eine Frage an dich",
 	"notify_auth": "Braucht deine Anmeldung",
 	"notify_error": "Fehler",
-	"tab_waiting": "wartet",
+	"tab_waiting": "braucht dich",
 	"tab_error": "Fehler",
 	"agent_hooks": "Status der AI-CLIs über Hooks",
 	"agent_hooks_desc": "Claude Code, Codex, Copilot und Antigravity melden selbst, ob sie arbeiten, warten oder fertig sind, und ihre Subagents stehen unter ihrem Tab. Hearth trägt dafür Hooks in ihre Benutzerkonfiguration ein; „Nie“ entfernt sie. Gilt für neu gestartete Konsolen. In Codex einmal mit /hooks bestätigen.",

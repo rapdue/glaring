@@ -98,7 +98,7 @@
 	const unseen = $derived(con.unseen + remote.unseen);
 	// Inside a local Hearth: it shows the dot of this server.
 	$effect(() => {
-		if (embedded) tellParent({ hearth: 'state', unseen: con.unseen, working: con.tabs.some((t) => t.working) });
+		if (embedded) tellParent({ hearth: 'state', unseen: con.unseen, working: con.tabs.some((t) => t.working), needs: con.tabs.some((t) => t.needsYou) });
 	});
 	const keys = $derived(groups.map((g) => g.key));
 	const allCol = $derived(keys.length > 0 && keys.every((k) => con.collapsed.has(k)));

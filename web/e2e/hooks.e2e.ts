@@ -20,8 +20,14 @@ test('an event reported by a hook sets the state of its tab', async ({ page, req
 	await page.waitForTimeout(3000);
 	await expect(title).toHaveClass(/text-warn-text/);
 
+	// A permission prompt: the tab and its page say that the user is needed.
+	await typeInTerminal(page, report('PermissionRequest'));
+	await expect(page.locator('[data-id] [data-needs=waiting]')).toBeVisible();
+	await expect(page.locator('[data-page-dot=needs]').first()).toBeVisible();
+
 	await typeInTerminal(page, report('Stop'));
 	await expect(title).not.toHaveClass(/text-warn-text/);
+	await expect(page.locator('[data-needs]')).toHaveCount(0);
 
 	// Without the token nothing is accepted.
 	expect((await request.post('/api/agentstate?tab=x&event=Stop')).status()).toBe(403);

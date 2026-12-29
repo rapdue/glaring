@@ -12,8 +12,8 @@
 	import { canDetach, openPageWindow } from './windows.svelte.js';
 
 	// Pages of the sidebar (e.g. work, private): each shows its own sections; All shows every page. Click to open, double-
-	// click to rename, drop a section on a page to move it there. A dot shows a page with a running
-	// (yellow) or finished (blue) tab.
+	// click to rename, drop a section on a page to move it there. A dot shows a page with a tab that needs
+	// the user (ringed), is running (pulsing) or has finished (blue).
 	let renaming = $state('');
 	let over = $state('');
 	let bar: HTMLDivElement;
@@ -55,7 +55,7 @@
 				onclick={() => remote.show(true)}
 				data-page-server
 			>
-				{#if remote.working}<span class="size-[7px] flex-none animate-pulse rounded-full bg-warn" data-page-dot="working"></span>{:else if remote.unseen}<span class="size-[7px] flex-none rounded-full bg-link" data-page-dot="done"></span>{/if}
+				{#if remote.needs}<span class="size-[7px] flex-none rounded-full bg-warn shadow-[0_0_0_2px_rgba(245,158,11,0.35)]" data-page-dot="needs"></span>{:else if remote.working}<span class="size-[7px] flex-none animate-pulse rounded-full bg-warn" data-page-dot="working"></span>{:else if remote.unseen}<span class="size-[7px] flex-none rounded-full bg-link" data-page-dot="done"></span>{/if}
 				<Server class="size-3 flex-none" /><span class="truncate">{remote.host.split('.')[0]}</span>
 			</button>
 		{/if}
@@ -98,7 +98,7 @@
 		data-page-id={id}
 		data-on={id === con.page || undefined}
 	>
-		{#if con.pageState(id).working}<span class="size-[7px] flex-none animate-pulse rounded-full bg-warn" data-page-dot="working"></span>{:else if con.pageState(id).done}<span class="size-[7px] flex-none rounded-full bg-link" data-page-dot="done"></span>{/if}
+		{#if con.pageState(id).needs}<span class="size-[7px] flex-none rounded-full bg-warn shadow-[0_0_0_2px_rgba(245,158,11,0.35)]" data-page-dot="needs"></span>{:else if con.pageState(id).working}<span class="size-[7px] flex-none animate-pulse rounded-full bg-warn" data-page-dot="working"></span>{:else if con.pageState(id).done}<span class="size-[7px] flex-none rounded-full bg-link" data-page-dot="done"></span>{/if}
 		{#if renaming === id}
 			<InlineEdit value={name} onsave={(v) => con.renamePage(id, v)} ondone={() => (renaming = '')} />
 		{:else}

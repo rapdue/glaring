@@ -217,6 +217,11 @@ export class Tab {
 		if (this.#host.isActive(this)) this.fitNow();
 	}
 
+	/** The CLI waits for the user: a permission, an answer. */
+	get needsYou() {
+		return this.attention?.state === 'waiting' || (!!this.ask && !this.askLost);
+	}
+
 	/** Folder of the section the tab is shown in. With the setting off, always the start folder. */
 	get dir() {
 		return (settings.get('autoMove') === '1' && this.moved) || this.cwd;
@@ -291,7 +296,8 @@ export class Tab {
 		this.#waiting = state === 'waiting';
 		if (state !== 'end') this.#atShell = false;
 		this.working = state === 'working';
-		this.attention = reported && (state === 'waiting' || state === 'error') ? { ...reported, state } : null;
+		// Waiting is shown however it was reported (hooks come without a text), an error only with one.
+		this.attention = state === 'waiting' ? { msg: '', kind: '', ...reported, state } : reported && state === 'error' ? { ...reported, state } : null;
 		const said = reported ? [state, reported.kind, reported.msg].join('\n') : '';
 		const again = !!said && said === this.#said;
 		this.#said = said;

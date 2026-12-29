@@ -57,6 +57,7 @@
 		} else if (m?.hearth === 'state') {
 			remote.unseen = Number(m.unseen) || 0;
 			remote.working = !!m.working;
+			remote.needs = !!m.needs;
 		} else if (m?.hearth === 'notify' && con.notifyOn) {
 			const n = new Notification(`${String(m.title)} · ${remote.host}`, { body: String(m.body) });
 			n.onclick = () => {

@@ -26,7 +26,7 @@ export const embedded = typeof window !== 'undefined' && window.parent !== windo
 /** Messages between the two windows, both ways. */
 export type FrameMessage =
 	| { hearth: 'ready' }
-	| { hearth: 'state'; unseen: number; working: boolean }
+	| { hearth: 'state'; unseen: number; working: boolean; needs: boolean }
 	| { hearth: 'notify'; tab: string; title: string; body: string }
 	| { hearth: 'shown'; shown: boolean }
 	| { hearth: 'open'; tab: string };
@@ -43,6 +43,7 @@ class Remote {
 	/** Tabs on the server with something new, and whether one is running. */
 	unseen = $state(0);
 	working = $state(false);
+	needs = $state(false);
 
 	/** The server's page is in front. */
 	get open() {
@@ -72,6 +73,7 @@ class Remote {
 			this.show(false);
 			this.unseen = 0;
 			this.working = false;
+			this.needs = false;
 		}
 	}
 }

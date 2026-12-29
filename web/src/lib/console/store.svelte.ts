@@ -201,13 +201,14 @@ class ConsoleStore implements TabHost {
 	}
 	/** Running and finished tabs per page, for the dots on the page bar. */
 	pageState(id: string) {
-		let working = false, done = false;
+		let needs = false, working = false, done = false;
 		for (const t of this.tabs) {
 			if (id !== ALL && this.pageOf(this.pk(t.dir)) !== id) continue;
-			if (t.working) working = true;
+			if (t.needsYou) needs = true;
+			else if (t.working) working = true;
 			else if (t.unread) done = true;
 		}
-		return { working, done };
+		return { needs, working, done };
 	}
 	get sortMode(): SortMode {
 		const v = settings.get('secSort');
