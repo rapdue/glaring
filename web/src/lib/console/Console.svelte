@@ -327,7 +327,7 @@
 		<header class="flex flex-none items-center gap-2 border-b border-line bg-background px-3 py-1.5 {view === 'term' || view === 'files' || view === 'git' ? '' : 'hidden'}">
 			{#if con.cur}
 				<div class="flex min-w-0 items-center gap-2">
-					<AgentIcon kind={con.cur.kind} size={18} />
+					<AgentIcon kind={con.cur.kind} size={16} plain />
 					<span class="truncate text-[12.5px] font-medium tracking-tight text-foreground">{con.cur.title}</span>
 					<span class="hidden truncate font-mono text-[11px] text-dim-2 sm:inline" title={con.cur.dir}>{con.cur.dir}</span>
 				</div>
