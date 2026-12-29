@@ -177,6 +177,20 @@ computer reaches, so it cannot touch your local terminals. It works where Hearth
 computer it runs on (desktop app, `localhost`). When the versions differ, the page says so and offers
 to update the server (`hearth update`, which ends the terminals there).
 
+## Cloudflare Tunnel
+
+Reach the Hearth on your computer from another one, with a browser only. No port is opened:
+`cloudflared` connects out to Cloudflare.
+
+1. Install `cloudflared` (Windows: `winget install Cloudflare.cloudflared`).
+2. In Cloudflare, create a tunnel and add a public host name that points to `http://localhost:4457`.
+3. In Hearth: **Settings → Cloudflare Tunnel**, enter the host name and the tunnel token, switch it on.
+4. **Passkey link**: open it within 15 minutes on the other computer and register a passkey.
+
+Everything that comes through the tunnel needs that passkey, with or without Cloudflare Access.
+Whoever has it can run commands on your computer. Hearth must be running; a server with
+`HEARTH_PUBLIC_URL` does not need this.
+
 ## Phone (Android)
 
 Read your tabs and send new prompts from the phone, in the same network as the computer.

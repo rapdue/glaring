@@ -14,6 +14,8 @@ export type Env = {
 	app?: boolean;
 	/** A server with passkey login, on another machine than the browser. */
 	remote?: boolean;
+	/** ... reached through this computer's own Cloudflare Tunnel. */
+	tunnel?: boolean;
 	browser?: BrowserState;
 	version?: string;
 	/** Folder of the System section (installs and updates of AI CLIs). */

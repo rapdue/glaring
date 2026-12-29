@@ -13,6 +13,7 @@
 	import RemoteDevices from './RemoteDevices.svelte';
 	import CliVersion from './CliVersion.svelte';
 	import PhoneAccess from './PhoneAccess.svelte';
+	import TunnelAccess from './TunnelAccess.svelte';
 	import LinkedServer from './LinkedServer.svelte';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -189,7 +190,8 @@
 						<Switch checked={!!B.open} onCheckedChange={(on) => setBrowser(on, +bport || B.port)} data-set="browser" />
 					</div>
 				{/if}
-				<PhoneAccess />
+				{#if !settings.env.tunnel}<PhoneAccess />{/if}
+				{#if !settings.env.remote}<TunnelAccess />{/if}
 				{#if !settings.env.remote}<LinkedServer />{/if}
 				<div class={row}>
 					<span class={lab}>{t.notifications()}<span class={desc}>{t.notifications_desc()}</span></span>

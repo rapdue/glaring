@@ -18,6 +18,7 @@ const zlib = require('zlib');
 const { createMirror } = require('./screen-text');
 const { createMobile } = require('./mobile');
 const { createRemoteLink } = require('./remote-link');
+const { createTunnel } = require('./tunnel');
 const { hostAllowed, originAllowed, fromOtherPort, parseHosts } = require('./hosts');
 const { createAuth } = require('./auth');
 const { createGate } = require('./server-auth');
@@ -52,8 +53,12 @@ const PUBLIC_URL = process.env.HEARTH_PUBLIC_URL || '';
 const auth = PUBLIC_URL ? createAuth({ store: getStore(), url: PUBLIC_URL }) : null;
 const gate = auth && createGate({ auth, hookToken: req => hasHookToken(req), onRevoked: () => closeRevoked(), onRemoved: () => mobile.forget() });
 if (auth) EXTRA_HOSTS.push(auth.host);
+// What a listener lets in: the server's own, or the tunnel's (tunnel.js) with a login and host of its own.
+const MAIN = { gate, hosts: EXTRA_HOSTS };
 // Open folders or programs on the desktop of the machine, or open the server to the machine's network.
-const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'resolvepaths', 'browseraccess', 'appupdateact', 'remote', 'remoteact']);
+const DESKTOP_ONLY = new Set(['reveal', 'openeditor', 'resolvepaths', 'browseraccess', 'appupdateact', 'remote', 'remoteact', 'tunnel', 'tunnelact']);
+// Not through the tunnel: they open this computer to its network.
+const NOT_THROUGH_TUNNEL = new Set(['mobile', 'mobileact']);
 
 // VS Code's command line, started without a shell (paths are passed as they are).
 // Windows: code.cmd only runs Code.exe with cli.js (in a versioned folder), so run those directly.
@@ -156,7 +161,7 @@ const api = {
     await latestRelease(true);
     return appUpdater.check();
   },
-  settings() { const s = getStore(); return { ...s.getSettings(), file: s.file, env: { platform: process.platform, home: os.homedir(), shell: WIN && winPowerShell() === 'powershell.exe' ? 'powershell' : DEFAULT_SHELL, server: SERVER_ID, version: VERSION, systemDir: systemDir(), app: !!TOKEN, browser: TOKEN ? browserState() : null, remote: !!gate } }; },
+  settings(q, { gate: g } = MAIN) { const s = getStore(); return { ...s.getSettings(), file: s.file, env: { platform: process.platform, home: os.homedir(), shell: WIN && winPowerShell() === 'powershell.exe' ? 'powershell' : DEFAULT_SHELL, server: SERVER_ID, version: VERSION, systemDir: systemDir(), app: !!TOKEN && !g, browser: TOKEN && !g ? browserState() : null, remote: !!g, tunnel: !!g && g !== gate } }; },
   savesettings(p) {
     const out = getStore().saveSettings(p);
     if (p.set && ('agentHooks' in p.set || 'agentHooksCli' in p.set)) syncAgentHooks();
@@ -177,6 +182,16 @@ const api = {
     if (p.action === 'cancel') return remoteLink.cancel();
     if (p.action === 'forget') return remoteLink.forget();
     if (p.action === 'update') return remoteLink.update();
+    throw new Error('Unknown action');
+  },
+  // Access through a Cloudflare Tunnel (tunnel.js).
+  tunnel() { return tunnel.status(); },
+  // save (hostname, token, port), on, off, link (to register a passkey), forget (all logins).
+  async tunnelact(p) {
+    if (p.action === 'save') return tunnel.configure(p);
+    if (p.action === 'on' || p.action === 'off') return tunnel.set(p.action === 'on');
+    if (p.action === 'link') return tunnel.setupLink();
+    if (p.action === 'forget') return tunnel.forget();
     throw new Error('Unknown action');
   },
   mobile() { return mobile.status(); },
@@ -791,15 +806,16 @@ const api = {
 // Another program's page on this machine is another origin, told apart by its port only: it must not
 // reach the terminals. Among them the paired server's UI (remote-link.js). With a login (gate) the
 // check of server-auth.js is stricter already.
-const otherPort = req => !gate && fromOtherPort(req.headers.origin, req.headers.host);
-const handler = async (req, res) => {
+const otherPort = (req, g) => !g.gate && fromOtherPort(req.headers.origin, req.headers.host);
+const handler = async (req, res, g = MAIN) => {
+  const { gate, hosts } = g;
   // Only loopback names (and HEARTH_HOSTS), and no requests sent by other sites' pages.
-  if (!hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS) || otherPort(req)) return send(res, 403, { error: 'Hearth: host not allowed (HEARTH_HOSTS)' });
+  if (!hostAllowed(req.headers.host, hosts) || !originAllowed(req.headers.origin, hosts) || otherPort(req, g)) return send(res, 403, { error: 'Hearth: host not allowed (HEARTH_HOSTS)' });
   const url = new URL(req.url, 'http://localhost');
   // With a paired server its page runs beside this UI: it must not put this one into a frame.
   if (!gate && remoteLink.active()) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   // The phone's paths have their own login, the pairing (mobile.js).
-  if (gate && (url.pathname === '/m' || url.pathname.startsWith('/m/'))) return mobile.handle(req, res).catch(() => res.destroy());
+  if (gate && g === MAIN && (url.pathname === '/m' || url.pathname.startsWith('/m/'))) return mobile.handle(req, res).catch(() => res.destroy());
   if (gate && gate.handle(req, res, url)) return;
   if (url.pathname === '/api/agentstate') return agentState(req, res, url);
   if (url.pathname === '/api/mcp') return hasHookToken(req) ? mcp(req, res) : send(res, 403, { error: 'forbidden' });
@@ -825,7 +841,8 @@ const handler = async (req, res) => {
     const fn = api[name];
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact';
+    if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'gitop' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
@@ -833,7 +850,7 @@ const handler = async (req, res) => {
         let body = ''; for await (const ch of req) body += ch;
         params = JSON.parse(body || '{}');
       }
-      send(res, 200, await fn(params));
+      send(res, 200, await fn(params, g));
     }
     catch (e) { send(res, 500, { error: e.message }); }
   } else if (WEB_ROUTES.includes(url.pathname)) {
@@ -885,6 +902,20 @@ const mobile = createMobile({
   },
 });
 const remoteLink = createRemoteLink({ file: path.join(dataDir(), 'remote.json'), version: VERSION });
+const tunnel = createTunnel({
+  file: path.join(dataDir(), 'tunnel.json'),
+  store: getStore,
+  hookToken: req => hasHookToken(req),
+  onRevoked: () => closeRevoked(),
+  onRemoved: () => mobile.forget(),
+  before: freshPath,
+  async serve(port, context) {
+    const srv = http.createServer((req, res) => handler(req, res, context));
+    await listen(srv, port, '127.0.0.1', false, context);
+    return srv;
+  },
+});
+process.on('exit', () => tunnel.stop());
 const mcp = createMcp({ ask: ptySessions.ask, version: VERSION });
 function writeMcpConfig() {
   try {
@@ -924,10 +955,11 @@ function syncAgentHooks() {
 const wss = new WebSocketServer({ noServer: true });
 // A login that ended takes its terminals' connections with it (the processes keep running).
 function closeRevoked() {
-  for (const ws of wss.clients) if (!gate.valid(ws.login)) ws.terminate();
+  for (const ws of wss.clients) if (ws.gate && !ws.gate.valid(ws.login)) ws.terminate();
 }
 wss.on('connection', (ws, req) => {
-  if (gate) ws.login = gate.tokenOf(req);
+  const { gate } = req.context;
+  if (gate) { ws.gate = gate; ws.login = gate.tokenOf(req); }
   const u = new URL(req.url, 'http://localhost');
   const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
   if (u.searchParams.get('restart') === '1') subagents.forget(u.searchParams.get('id'));
@@ -975,13 +1007,15 @@ wss.on('connection', (ws, req) => {
 let TOKEN = null;
 let SERVER_ID = 'hearth';
 const hasToken = req => !TOKEN || (req.headers.cookie || '').split(/;\s*/).includes('hearth_t=' + TOKEN);
-function listen(srv, port, host, gated) {
+function listen(srv, port, host, gated, context = MAIN) {
+  const { gate, hosts } = context;
   const sockets = new Set();
   srv.on('connection', s => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
   srv.on('upgrade', (req, socket, head) => {
     if (new URL(req.url, 'http://localhost').pathname !== '/ws/pty' || (gated && !hasToken(req))
-      || !hostAllowed(req.headers.host, EXTRA_HOSTS) || !originAllowed(req.headers.origin, EXTRA_HOSTS) || otherPort(req)
+      || !hostAllowed(req.headers.host, hosts) || !originAllowed(req.headers.origin, hosts) || otherPort(req, context)
       || (gate && !gate.upgradeAllowed(req))) { socket.destroy(); return; }
+    req.context = context;
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
   });
   return new Promise((resolve, reject) => {
@@ -1022,6 +1056,7 @@ async function start(port = PORT, host = HOST, { token = null, id = process.env.
     try { adoptOldTabs(id); } catch {}
     await mobile.restore();
     await remoteLink.restore();
+    if (!gate) await tunnel.restore();
     return p;
   } catch (e) { instance.releaseLock(dataDir(), id, process.pid); throw e; }
 }
