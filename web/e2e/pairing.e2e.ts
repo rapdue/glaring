@@ -126,8 +126,10 @@ test('pair with servers, work in a terminal, hear of it, switch and remove them'
 	await frame.evaluate(() => {
 		const area = document.querySelector('.pane.act textarea') as HTMLTextAreaElement;
 		const data = new DataTransfer();
-		data.setData('text/plain', 'sleep 2; exit\r');
+		data.setData('text/plain', 'sleep 2; exit');
 		area.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+		// Enter as its own key: bash takes a line break inside a paste as text and does not run it.
+		area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
 	});
 	await frame.evaluate(() => (document.querySelector('[data-id]') as HTMLElement).click());
 	await expect(switcher.locator('[data-machine-dot="done"]')).toBeVisible({ timeout: 15_000 });

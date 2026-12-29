@@ -108,6 +108,21 @@ test('sections: add by path, rename, colour, filter', async ({ page }) => {
 	await expect(page.locator('.grp.lab')).toHaveCount(1);
 });
 
+test('a terminal that connects late leaves the keys in the search box', async ({ page }) => {
+	let connect = () => {};
+	const held = new Promise<void>((resolve) => (connect = resolve));
+	await page.routeWebSocket(/\/ws\/pty/, async (ws) => {
+		await held;
+		ws.connectToServer();
+	});
+	await page.goto('/');
+	await expect(page.locator('.pane.act textarea')).toBeFocused();
+	await page.locator('[data-q]').focus();
+	connect();
+	await expect(page.locator('[data-st]')).toHaveText('TTY active');
+	await expect(page.locator('[data-q]')).toBeFocused();
+});
+
 test('settings are saved and the language switches', async ({ page }) => {
 	await page.goto('/settings');
 	await page.locator('[data-lang-sel]').selectOption('de');

@@ -56,6 +56,9 @@ export type Ask = { id: number; questions: { title: string; body: string; recomm
 export type SavedAsk = { questions: Ask['questions']; drafts: string[] };
 // Ids of saved questions: below zero, the server's are above.
 let savedIds = 0;
+/** A text field outside the terminals has the keys. */
+const typingElsewhere = () => !!document.activeElement?.matches('input, textarea, select') && !document.activeElement.closest('.xterm');
+
 // Control characters could end the paste early and run what follows.
 const plain = (s: string) => s.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
 
@@ -454,7 +457,8 @@ export class Tab {
 			this.lost = false;
 			this.#tries = 0;
 			this.#settle();
-			if (this.#host.isActive(this) && this.#host.mayFocus) this.term.focus();
+			// The connection comes when it comes: the keys stay in a field the user types in.
+			if (this.#host.isActive(this) && this.#host.mayFocus && !typingElsewhere()) this.term.focus();
 		};
 		ws.onmessage = (e) => this.#onMessage(JSON.parse(e.data));
 		ws.onclose = () => {
