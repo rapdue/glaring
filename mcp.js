@@ -186,4 +186,27 @@ const mcpConfig = () => ({
   },
 });
 
-module.exports = { createMcp, mcpConfig, cleanQuestions, cleanPage, resultText };
+/**
+ * The --additional-mcp-config file of Copilot: it takes variables in the headers, not in the address.
+ */
+const copilotConfig = url => ({
+  mcpServers: {
+    glaring: { ...mcpConfig().mcpServers.glaring, url, tools: ['*'] },
+  },
+});
+
+/** The file of OpenCode 2 (OPENCODE_CONFIG). */
+const opencodeConfig = () => ({
+  mcp: {
+    servers: {
+      glaring: {
+        type: 'remote',
+        url: '{env:GLARING_MCP_URL}',
+        oauth: false,
+        headers: { 'x-glaring-token': '{env:GLARING_HOOK_TOKEN}', 'x-glaring-tab': '{env:GLARING_TAB}' },
+      },
+    },
+  },
+});
+
+module.exports = { createMcp, mcpConfig, copilotConfig, opencodeConfig, cleanQuestions, cleanPage, resultText };

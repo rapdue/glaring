@@ -114,14 +114,21 @@ test('a page is handed over, unless the tab or the page is missing', async t => 
   assert.equal((await call({ title: 'x', html: '<p></p>' }, { tab: 'nope' })).isError, true);
 });
 
-test('only Claude Code is started with the MCP server', () => {
-  const lin = { platform: 'linux', env: { SHELL: '/bin/bash' }, exists: p => p === '/bin/bash', mcp: "/o'x/mcp.json" };
+test('the AI CLIs are started with the MCP server, each in its own way', () => {
+  const lin = { platform: 'linux', env: { SHELL: '/bin/bash' }, exists: p => p === '/bin/bash', mcp: { claude: "/o'x/mcp.json" } };
   assert.equal(resolveShell('claude', { ...lin, resume: '__last__' }).args[1],
     `echo; claude --mcp-config '/o'\\''x/mcp.json' --allowedTools mcp__glaring__ask_user mcp__glaring__show_page mcp__glaring__list_agents mcp__glaring__plan_handoff mcp__glaring__handoff --continue; exec "/bin/bash" -il`);
   assert.equal(resolveShell('codex', lin).args[1], 'echo; codex --no-daemon; exec "/bin/bash" -il');
-  const win = { platform: 'win32', env: {}, exists: () => false, mcp: "C:\\a b\\o'x.json" };
+  const win = { platform: 'win32', env: {}, exists: () => false, mcp: { claude: "C:\\a b\\o'x.json" } };
   assert.match(resolveShell('claude', win).args[3], /claude --mcp-config 'C:\\a b\\o''x\.json' --allowedTools/);
   assert.deepEqual(resolveShell('claude', { ...win, via: 'cmd', resume: 'abc' }),
-    { file: 'cmd.exe', args: ['/k', 'claude', '--mcp-config', win.mcp, '--allowedTools', 'mcp__glaring__ask_user', 'mcp__glaring__show_page', 'mcp__glaring__list_agents', 'mcp__glaring__plan_handoff', 'mcp__glaring__handoff', '--resume', 'abc'] });
+    { file: 'cmd.exe', args: ['/k', 'claude', '--mcp-config', win.mcp.claude, '--allowedTools', 'mcp__glaring__ask_user', 'mcp__glaring__show_page', 'mcp__glaring__list_agents', 'mcp__glaring__plan_handoff', 'mcp__glaring__handoff', '--resume', 'abc'] });
   assert.deepEqual(resolveShell('codex', { ...win, via: 'cmd' }).args, ['/k', 'codex --no-daemon']);
+
+  const all = { ...win, mcp: { copilot: 'C:\\d\\mcp-copilot.json', codex: 'http://127.0.0.1:1/api/mcp', opencode: true } };
+  const line = id => resolveShell(id, all).args[3];
+  assert.match(line('copilot'), /copilot --additional-mcp-config '@C:\\d\\mcp-copilot\.json' --allow-tool=glaring$/);
+  assert.match(line('codex'), /codex --no-daemon -c mcp_servers\.glaring\.url=http:\/\/127\.0\.0\.1:1\/api\/mcp -c /);
+  assert.match(line('opencode'), /opencode --standalone$/);
+  assert.match(line('agy'), /agy$/);
 });

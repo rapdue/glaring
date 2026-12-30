@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { execFile, spawn } = require('child_process');
+const { exec, execFile, spawn } = require('child_process');
 const pty = require('node-pty');
 const { WebSocketServer } = require('ws');
 const { createPtySessions, listShells, loginShell, winPowerShell } = require('./pty-sessions');
@@ -14,7 +14,7 @@ const worktrees = require('./worktrees');
 const { createBots } = require('./bots');
 const { syncHooks, wantedHooks, stateOf, conversationOf } = require('./agent-hooks');
 const instance = require('./instance');
-const { createMcp, mcpConfig } = require('./mcp');
+const { createMcp, mcpConfig, copilotConfig, opencodeConfig } = require('./mcp');
 const { createHandover } = require('./handover');
 const { createTriggers } = require('./triggers');
 const { createSubagents } = require('./subagents');
@@ -1019,12 +1019,12 @@ let hookUrl = '';
 const agentStates = new Map();
 const subagents = createSubagents();
 const hasHookToken = req => req.headers['x-glaring-token'] === HOOK_TOKEN;
-let mcpUrl = '', mcpFile = '';
+let mcpUrl = '', mcpSetup = {}, opencodeFile = '';
 const ptySessions = createPtySessions({
   spawn: pty.spawn,
   startMode: () => getStore().getSettings().settings.shellStart || '',
-  hookEnv: id => (hookUrl ? { GLARING_TAB: id, GLARING_HOOK_URL: hookUrl, GLARING_HOOK_TOKEN: HOOK_TOKEN, GLARING_MCP_URL: mcpUrl } : {}),
-  mcpConfig: () => mcpFile,
+  hookEnv: id => (hookUrl ? { GLARING_TAB: id, GLARING_HOOK_URL: hookUrl, GLARING_HOOK_TOKEN: HOOK_TOKEN, GLARING_MCP_URL: mcpUrl, ...(mcpSetup.opencode ? { OPENCODE_CONFIG: opencodeFile } : {}) } : {}),
+  mcpConfig: () => mcpSetup,
   createMirror,
   botLaunch: (run, cli) => bots.launch(run, cli),
 });
@@ -1089,11 +1089,19 @@ const handover = createHandover({ bots, sessions: ptySessions, open: openRun });
 const triggers = createTriggers({ bots, store: getStore, serverId: () => SERVER_ID, open: openRun });
 const mcp = createMcp({ ask: ptySessions.ask, show: showPage, handover, version: VERSION });
 function writeMcpConfig() {
+  const write = (name, config) => {
+    const file = path.join(dataDir(), name);
+    fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
+    return file;
+  };
   try {
-    const file = path.join(dataDir(), 'mcp.json');
-    fs.writeFileSync(file, JSON.stringify(mcpConfig(), null, 2) + '\n');
-    mcpFile = file;
-  } catch (e) { console.error('Glaring: MCP: ' + e.message); }
+    mcpSetup = { claude: write('mcp.json', mcpConfig()), copilot: write('mcp-copilot.json', copilotConfig(mcpUrl)), codex: mcpUrl };
+    opencodeFile = write('mcp-opencode.json', opencodeConfig());
+  } catch (e) { return console.error('Glaring: MCP: ' + e.message); }
+  // OpenCode 1 knows neither --standalone nor this form of the file. A config of the user's own stays.
+  if (!process.env.OPENCODE_CONFIG) exec('opencode --version', { timeout: 20000, windowsHide: true }, (e, out) => {
+    if (!e && Number(/(\d+)\./.exec(out)?.[1]) >= 2) mcpSetup.opencode = true;
+  });
 }
 async function agentState(req, res, url) {
   if (req.method !== 'POST' || !hasHookToken(req)) return send(res, 403, { error: 'forbidden' });

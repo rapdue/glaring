@@ -21,40 +21,50 @@ const SAFE_ID = /^[A-Za-z0-9._-]+$/;
 const resumeArgs = (resume, resumeFlag, continueFlag) =>
   resume === '__last__' ? ` ${continueFlag}` : (resume && SAFE_ID.test(resume) ? ` ${resumeFlag} ${resume}` : '');
 // Glaring's MCP server (questions, pages and handovers, mcp.js), for this run of the CLI only: its
-// configuration is not touched. file: the --mcp-config file. Its tools need no permission prompt.
+// configuration is not touched, and its tools need no permission prompt. mcp: what server.js has set up
+// ({ claude: file, copilot: file, codex: url, opencode: true }); each CLI gets its arguments from that.
 // The tools are arguments of their own: PowerShell would read a comma as a list.
 const GLARING_TOOLS = ['ask_user', 'show_page', 'list_agents', 'plan_handoff', 'handoff'].map(t => 'mcp__glaring__' + t);
-const glaringMcp = file => ['--mcp-config', file, '--allowedTools', ...GLARING_TOOLS];
+const claudeMcp = ({ claude }) => (claude ? ['--mcp-config', claude, '--allowedTools', ...GLARING_TOOLS] : []);
+const copilotMcp = ({ copilot }) => (copilot ? ['--additional-mcp-config', '@' + copilot, '--allow-tool=glaring'] : []);
+// Codex has no file for one run: settings, the token and the tab by the names of their variables.
+const codexMcp = ({ codex }) => (codex ? [
+  `url=${codex}`, 'env_http_headers.x-glaring-token=GLARING_HOOK_TOKEN', 'env_http_headers.x-glaring-tab=GLARING_TAB',
+  'default_tools_approval_mode=approve', 'tool_timeout_sec=86400',
+].flatMap(v => ['-c', 'mcp_servers.glaring.' + v]) : []);
+// OpenCode reads the file OPENCODE_CONFIG names (server.js). Without its shared background server,
+// which has neither that nor the tab.
+const opencodeMcp = ({ opencode }) => (opencode ? ['--standalone'] : []);
 // yoloFlag: runs the CLI without permission prompts; only where a CLI has one here is `yolo` honoured.
 // A bot's run (bots.js): the prompt goes first, several of the flags take every word after them.
 const quoted = (quote, args) => args.map(a => ' ' + (/^[A-Za-z0-9._=:\/\\-]+$/.test(a) && !a.includes(',') ? a : quote(a))).join('');
 const psQuote = a => `'${a.replace(/'/g, "''")}'`;
 const shQuote = a => `'${a.replace(/'/g, "'\\''")}'`;
-const cliShell = (id, name, icon, cmd, resumeFlag = '--resume', continueFlag = '--continue', yoloFlag = '', always = '', glaringTools = false) => ({
+const cliShell = (id, name, icon, cmd, resumeFlag = '--resume', continueFlag = '--continue', yoloFlag = '', always = '', mcpArgs = () => []) => ({
   id, name, icon, probe: cmd,
   // via 'cmd': in cmd, which starts much faster than PowerShell; the tab is a cmd after the CLI ends.
   launch: ({ resume, yolo, mcp, ps = 'pwsh.exe', via, bot } = {}) => {
     const head = `${cmd}${always}${yolo && yoloFlag ? ' ' + yoloFlag : ''}`, tail = resumeArgs(resume, resumeFlag, continueFlag);
-    const file = glaringTools ? mcp : '';
+    const extra = mcpArgs(mcp || {});
     // For cmd the file is an argument of its own: node-pty quotes it, cmd does not read \" inside one.
-    if (via === 'cmd' && !bot) return { file: 'cmd.exe', args: ['/k', ...(file ? [...head.split(' '), ...glaringMcp(file), ...tail.split(' ').filter(Boolean)] : [head + tail])] };
-    const tools = file ? ' ' + glaringMcp(`'${file.replace(/'/g, "''")}'`).join(' ') : '';
+    if (via === 'cmd' && !bot) return { file: 'cmd.exe', args: ['/k', ...(extra.length ? [...head.split(' '), ...extra, ...tail.split(' ').filter(Boolean)] : [head + tail])] };
+    const tools = quoted(psQuote, extra);
     const own = bot ? [quoted(psQuote, bot.prompt), quoted(psQuote, bot.flags)] : ['', ''];
     return { file: ps, args: ['-NoLogo', '-NoExit', '-Command', `Write-Host ""; ${cmd}${own[0]}${head.slice(cmd.length)}${own[1]}${tools}${tail}`] };
   },
   launchUnix: ({ resume, yolo, mcp, sh, bot } = {}) => {
     const own = bot ? [quoted(shQuote, bot.prompt), quoted(shQuote, bot.flags)] : ['', ''];
-    const tools = glaringTools && mcp ? ' ' + glaringMcp(`'${mcp.replace(/'/g, "'\\''")}'`).join(' ') : '';
+    const tools = quoted(shQuote, mcpArgs(mcp || {}));
     return { file: sh, args: ['-ilc', `echo; ${cmd}${own[0]}${always}${yolo && yoloFlag ? ' ' + yoloFlag : ''}${own[1]}${tools}${resumeArgs(resume, resumeFlag, continueFlag)}; exec "${sh}" -il`] };
   },
 });
 const AGENT_DEFS = [
-  cliShell('claude', 'Claude Code', '✦', 'claude', '--resume', '--continue', '', '', true),
+  cliShell('claude', 'Claude Code', '✦', 'claude', '--resume', '--continue', '', '', claudeMcp),
   cliShell('agy', 'Antigravity (agy)', '✦', 'agy', '--conversation', '--continue'),
-  cliShell('copilot', 'GitHub Copilot', '⬡', 'copilot', '--resume', '--continue', '--yolo'),
+  cliShell('copilot', 'GitHub Copilot', '⬡', 'copilot', '--resume', '--continue', '--yolo', '', copilotMcp),
   // Without its shared background server: hooks run in that server, which does not know the tab.
-  cliShell('codex', 'OpenAI Codex', '◎', 'codex', 'resume', 'resume --last', '', ' --no-daemon'),
-  cliShell('opencode', 'OpenCode', '◇', 'opencode', '--session', '--continue'),
+  cliShell('codex', 'OpenAI Codex', '◎', 'codex', 'resume', 'resume --last', '', ' --no-daemon', codexMcp),
+  cliShell('opencode', 'OpenCode', '◇', 'opencode', '--session', '--continue', '', '', opencodeMcp),
 ];
 const SHELL_DEFS = [
   { id: 'pwsh', name: 'PowerShell (pwsh)', icon: '>_', probe: 'pwsh.exe', launch: ({ ps = 'pwsh.exe' } = {}) => ({ file: ps, args: ['-NoLogo'] }) },
