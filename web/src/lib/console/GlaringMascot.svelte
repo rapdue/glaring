@@ -9,7 +9,8 @@
 
 	// Floating animated Glaring cat:
 	// - Never sits on top of buttons/inputs (finds a clear spot & dodges away when the cursor approaches)
-	// - After dodging 3 times in a row, lets you catch & click her so she says something
+	// - Dodges once, then lets you catch her: click so she says something, or hold and drag her
+	// - Her basket (also dragged by holding) is where she sleeps for an hour, leaving you alone
 	// - Typing resets the idle timer (never interrupts while you're writing)
 	// - After 10s of stillness (mouse + keyboard), stalks & attacks the cursor once until you move again
 	// - Strict request discipline so Hidden CLI is never spammed.
@@ -18,6 +19,13 @@
 	const INTERACTIVE = 'button, a, input, select, textarea, [role="tab"], [role="button"]';
 	const STALK_AFTER_MS = 7500;
 	const ATTACK_AFTER_MS = 10000;
+	const BUBBLE_MS = 10000; // a remark stays at least this long unless closed by hand
+	const HOLD_MS = 400;
+	const NAP_MS = 60 * 60 * 1000;
+	const BED_W = 56;
+	const BED_H = 22;
+	const BED_KEY = 'glaringMascotBed';
+	const NAP_KEY = 'glaringMascotSleepUntil';
 
 	let x = $state(24);
 	let y = $state(520);
@@ -50,6 +58,19 @@
 	let allowCatchUntil = 0;
 	let idleAttacked = false;
 	let bubbleHovered = false;
+	let bubbleShownAt = 0;
+
+	// Dragging by hand: what is held, and the basket she sleeps in (per device: it is a screen spot).
+	let dragging = $state<'' | 'cat' | 'bed'>('');
+	let bed = $state({ x: 24, y: 520 });
+	let napUntil = $state(0);
+	let clock = $state(Date.now());
+	let press: { what: 'cat' | 'bed'; px: number; py: number; dx: number; dy: number } | null = null;
+	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+	let napTimer: ReturnType<typeof setTimeout> | undefined;
+	let swallowClick = false;
+	let holdUntil = 0; // after being put somewhere she stays there for a while
+	const napping = $derived(napUntil > 0);
 
 	let walkTimer: ReturnType<typeof setTimeout> | undefined;
 	let groomTimer: ReturnType<typeof setTimeout> | undefined;
@@ -183,8 +204,8 @@
 			if (now < allowCatchUntil) return;
 			if (now - lastDodgeAt < 650) return;
 			if (now - lastDodgeAt > 10000) dodgeCount = 0;
-			if (dodgeCount >= 3) {
-				// User chased the cat 3 times -> let them click her!
+			if (dodgeCount >= 1) {
+				// Chased once -> she lets herself be clicked or picked up.
 				allowCatchUntil = now + 8000;
 				dodgeCount = 0;
 				stalking = false;
@@ -223,15 +244,110 @@
 		bubbleText = text;
 		bubbleVia = via;
 		bubbleOpen = true;
+		bubbleShownAt = Date.now();
 		clearTimeout(bubbleTimer);
-		if (!persist) {
-			bubbleTimer = setTimeout(() => {
-				bubbleOpen = false;
-			}, 7500);
+		if (!persist) closeBubbleSoon();
+	}
+
+	/** Closes the bubble, but not before it has been up for BUBBLE_MS. */
+	function closeBubbleSoon() {
+		clearTimeout(bubbleTimer);
+		bubbleTimer = setTimeout(() => (bubbleOpen = false), Math.max(0, bubbleShownAt + BUBBLE_MS - Date.now()));
+	}
+
+	function save(key: string, value: string) {
+		try {
+			localStorage.setItem(key, value);
+		} catch {
+			// only kept for this window then
 		}
 	}
 
+	function layIntoBed() {
+		facingLeft = false;
+		x = bed.x + (BED_W - CAT_W) / 2;
+		y = bed.y - CAT_H / 2;
+	}
+
+	function fallAsleep(until: number) {
+		napUntil = until;
+		save(NAP_KEY, String(until));
+		clearTimeout(walkTimer);
+		stopGrooming();
+		walking = stalking = attacking = alerting = false;
+		bubbleOpen = false;
+		sleeping = true;
+		layIntoBed();
+		clearTimeout(napTimer);
+		napTimer = setTimeout(wakeUp, until - Date.now());
+	}
+
+	function wakeUp() {
+		clearTimeout(napTimer);
+		napUntil = 0;
+		sleeping = false;
+		save(NAP_KEY, '0');
+		lastActivityAt = lastIdleMove = Date.now();
+	}
+
+	function onPressStart(e: PointerEvent, what: 'cat' | 'bed') {
+		if (e.button !== 0) return;
+		const at = what === 'cat' ? { x, y } : bed;
+		press = { what, px: e.clientX, py: e.clientY, dx: e.clientX - at.x, dy: e.clientY - at.y };
+		swallowClick = false;
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		clearTimeout(holdTimer);
+		holdTimer = setTimeout(startDrag, HOLD_MS);
+	}
+
+	function startDrag() {
+		clearTimeout(holdTimer);
+		if (!press || dragging) return;
+		dragging = press.what;
+		swallowClick = true;
+		if (dragging === 'cat') {
+			if (napping) wakeUp();
+			clearTimeout(walkTimer);
+			stopGrooming();
+			walking = stalking = attacking = sleeping = false;
+			alerting = true;
+		}
+	}
+
+	function onPressMove(e: PointerEvent) {
+		if (!press) return;
+		if (!dragging && Math.hypot(e.clientX - press.px, e.clientY - press.py) > 8) startDrag();
+		if (!dragging) return;
+		if (dragging === 'cat') {
+			const p = clampPos(e.clientX - press.dx, e.clientY - press.dy);
+			x = p.x;
+			y = p.y;
+		} else {
+			bed = clampBed(e.clientX - press.dx, e.clientY - press.dy);
+			if (napping) layIntoBed();
+		}
+	}
+
+	function onPressEnd() {
+		clearTimeout(holdTimer);
+		press = null;
+		const held = dragging;
+		dragging = '';
+		if (held === 'bed') save(BED_KEY, JSON.stringify(bed));
+		if (held !== 'cat') return;
+		alerting = false;
+		lastActivityAt = lastIdleMove = Date.now();
+		holdUntil = allowCatchUntil = Date.now() + 60000;
+		if (Math.hypot(x + CAT_W / 2 - (bed.x + BED_W / 2), y + CAT_H / 2 - bed.y) < 52) fallAsleep(Date.now() + NAP_MS);
+	}
+
+	const clampBed = (nx: number, ny: number) => ({
+		x: Math.max(8, Math.min(vw - BED_W - 8, Math.round(nx))),
+		y: Math.max(CAT_H / 2 + 8, Math.min(vh - BED_H - 8, Math.round(ny)))
+	});
+
 	function walkToTarget(tg: MascotTarget, announce: boolean) {
+		if (napping || dragging) return;
 		stalking = false;
 		attacking = false;
 		const cr = chipRect(tg.pageId);
@@ -243,7 +359,7 @@
 			alert: true,
 			clear: false,
 			onArrive: async () => {
-				if (!announce || mascot.quips === 'off') return;
+				if (!announce || mascot.quips === 'off' || napping) return;
 				const q = await mascot.getQuip({
 					event: tg.kind,
 					pageName: tg.pageName,
@@ -252,7 +368,7 @@
 					count: tg.count,
 					dir: tg.dir
 				});
-				if (q.text) showBubble(q.text, q.via, true);
+				if (q.text && !napping) showBubble(q.text, q.via, true);
 			}
 		});
 	}
@@ -267,11 +383,12 @@
 			return;
 		}
 		const tg = target;
+		if (napping) return;
 		if (!tg) {
 			if (lastAlertSig) {
 				lastAlertSig = '';
 				dismissedSig = '';
-				bubbleOpen = false;
+				closeBubbleSoon();
 			}
 			return;
 		}
@@ -284,6 +401,11 @@
 	});
 
 	async function onCatClick() {
+		// The click that ends a drag is none; a sleeping cat is only woken by lifting her out.
+		if (swallowClick || napping) {
+			swallowClick = false;
+			return;
+		}
 		sleeping = false;
 		stalking = false;
 		attacking = false;
@@ -331,6 +453,7 @@
 
 	function onMouseMove(e: MouseEvent) {
 		if (!active) return;
+		if (press || napping) return;
 		const moved = Math.hypot(e.clientX - mouseX, e.clientY - mouseY);
 		mouseX = e.clientX;
 		mouseY = e.clientY;
@@ -372,6 +495,8 @@
 	function onResize() {
 		vw = window.innerWidth;
 		vh = window.innerHeight;
+		bed = clampBed(bed.x, bed.y);
+		if (napping) return layIntoBed();
 		const p = findClearSpot(x, y, false);
 		x = p.x;
 		y = p.y;
@@ -383,9 +508,9 @@
 	 * - >= 10s: pounce & attack the cursor once (and optionally 1 quip) until the user moves/types again!
 	 */
 	function huntTick() {
-		if (!active || !hasMouse || bubbleHovered) return;
+		if (!active || !hasMouse || bubbleHovered || napping || press) return;
 		const now = Date.now();
-		if (now < allowCatchUntil) return;
+		if (now < allowCatchUntil || now < holdUntil) return;
 		const stillMs = now - lastActivityAt;
 		const sr = sidebarRect();
 		const mouseInRange = mascot.mode === 'roam' || mouseX <= sr.right + 160;
@@ -433,9 +558,10 @@
 	}
 
 	function patrolTick() {
-		if (!active || walking || attacking) return;
+		clock = Date.now();
+		if (!active || walking || attacking || napping || press) return;
 		const now = Date.now();
-		if (now < allowCatchUntil) return;
+		if (now < allowCatchUntil || now < holdUntil) return;
 
 		// Relax stalking stance once mouse moved away.
 		if (stalking && now - lastActivityAt < 2500 && Math.hypot(mouseX - (x + CAT_W / 2), mouseY - (y + CAT_H / 2)) > 170) {
@@ -502,6 +628,16 @@
 		const spot = findClearSpot(sr.right - CAT_W - 16, Math.max(160, sr.bottom - 140), false);
 		x = spot.x;
 		y = spot.y;
+		let saved: { x?: number; y?: number } = {};
+		let until = 0;
+		try {
+			saved = JSON.parse(localStorage.getItem(BED_KEY) || '{}') || {};
+			until = Number(localStorage.getItem(NAP_KEY)) || 0;
+		} catch {
+			// the default spot
+		}
+		bed = clampBed(saved.x ?? sr.right - BED_W - 16, saved.y ?? sr.bottom - 90);
+		if (until > Date.now()) fallAsleep(until);
 		patrolTimer = setInterval(patrolTick, 3500);
 		huntTimer = setInterval(huntTick, 550);
 	});
@@ -510,6 +646,8 @@
 		clearTimeout(walkTimer);
 		clearTimeout(groomTimer);
 		clearTimeout(bubbleTimer);
+		clearTimeout(holdTimer);
+		clearTimeout(napTimer);
 		clearInterval(patrolTimer);
 		clearInterval(huntTimer);
 	});
@@ -519,22 +657,48 @@
 
 {#if active}
 	<div class="pointer-events-none fixed inset-0 z-40 overflow-hidden" data-mascot-layer>
+		<button
+			type="button"
+			class="pointer-events-auto absolute cursor-grab touch-none focus:outline-none {dragging === 'bed' ? 'cursor-grabbing' : ''}"
+			style:left="{bed.x}px"
+			style:top="{bed.y}px"
+			style:width="{BED_W}px"
+			style:height="{BED_H}px"
+			title={t.mascot_bed_tip()}
+			aria-label={t.mascot_bed_tip()}
+			onpointerdown={(e) => onPressStart(e, 'bed')}
+			onpointermove={onPressMove}
+			onpointerup={onPressEnd}
+			onpointercancel={onPressEnd}
+			data-mascot-bed
+		>
+			<svg viewBox="0 0 56 22" class="size-full" aria-hidden="true">
+				<ellipse cx="28" cy="11" rx="27" ry="10" fill="#8a5a3b" />
+				<ellipse cx="28" cy="9" rx="21" ry="6.5" fill="#c9575b" />
+				<path d="M4 13c8 9 40 9 48 0" fill="none" stroke="#6b4329" stroke-width="2" stroke-linecap="round" />
+			</svg>
+		</button>
 		<div
-			class="mascot-actor pointer-events-auto absolute {stalking || attacking ? 'is-fast' : ''}"
+			class="mascot-actor pointer-events-auto absolute {stalking || attacking ? 'is-fast' : ''} {dragging ? 'is-dragged' : ''}"
 			style:left="{x}px"
 			style:top="{y}px"
 			data-mascot
 			data-mode={mascot.mode}
+			data-napping={napping || undefined}
 		>
 			<button
 				type="button"
-				class="group relative flex size-11 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110 focus:outline-none"
-				title={target ? `${target.pageName}: ${target.kind === 'needs' ? t.tab_waiting() : t.done()}` : t.mascot_poke_tip()}
+				class="group relative flex size-11 cursor-pointer touch-none items-center justify-center rounded-full transition-transform hover:scale-110 focus:outline-none {dragging === 'cat' ? 'scale-110 !cursor-grabbing' : ''}"
+				title={napping ? t.mascot_napping_tip({ min: String(Math.max(1, Math.ceil((napUntil - clock) / 60000))) }) : target ? `${target.pageName}: ${target.kind === 'needs' ? t.tab_waiting() : t.done()}` : t.mascot_poke_tip()}
 				onclick={onCatClick}
+				onpointerdown={(e) => onPressStart(e, 'cat')}
+				onpointermove={onPressMove}
+				onpointerup={onPressEnd}
+				onpointercancel={onPressEnd}
 				data-mascot-cat
 			>
 				<GlaringIcon full size={40} animated {walking} {stalking} {attacking} {alerting} {sleeping} {grooming} {facingLeft} {pupilX} {pupilY} />
-				{#if target && target.signature !== dismissedSig}
+				{#if !napping && target && target.signature !== dismissedSig}
 					<span
 						class="absolute top-0 right-0 flex size-3.5 items-center justify-center rounded-full text-[9px] font-bold text-white shadow {target.kind === 'needs' ? 'bg-warn' : 'bg-link'}"
 						data-mascot-badge>{target.count > 9 ? '!' : target.count}</span
@@ -591,6 +755,9 @@
 		transition:
 			left 0.28s cubic-bezier(0.22, 0.65, 0.36, 1),
 			top 0.28s cubic-bezier(0.22, 0.65, 0.36, 1);
+	}
+	.mascot-actor.is-dragged {
+		transition: none;
 	}
 	.mascot-bubble {
 		animation: bubblePop 0.18s ease-out;

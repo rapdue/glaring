@@ -76,3 +76,8 @@ test('parseKeywords and harmlessSummary keep only harmless counts and task IDs',
   assert.ok(!summary.includes('auth.ts'));
   assert.ok(!summary.includes('secret-corp'));
 });
+
+test('buildPrompt names the project only together with its code context', () => {
+  assert.match(buildPrompt({ code: '12x TODO', project: 'hearth' }), /project "hearth"/);
+  assert.doesNotMatch(buildPrompt({ project: 'hearth' }), /hearth/);
+});

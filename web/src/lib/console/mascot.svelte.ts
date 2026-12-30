@@ -1,6 +1,6 @@
 // State & hidden-CLI quip engine for the Glaring cat mascot.
 import { get, post } from '#lib/api.js';
-import { lang } from '#lib/i18n.svelte.js';
+import { lang, type Lang } from '#lib/i18n.svelte.js';
 import { settings } from '#lib/settings.svelte.js';
 import { ALL, con } from './store.svelte.js';
 
@@ -148,6 +148,11 @@ class MascotStore {
 	get model(): string {
 		return settings.get('mascotModel') || '';
 	}
+	/** The language of what the cat says: its own setting, else the app's. */
+	get lang(): Lang {
+		const v = settings.get('mascotLang');
+		return v === 'de' || v === 'en' ? v : lang.current;
+	}
 	get tone(): MascotTone {
 		const v = settings.get('mascotTone');
 		return v === 'sarcastic' || v === 'motivating' ? v : 'cheeky';
@@ -289,12 +294,20 @@ class MascotStore {
 		return parts.join(' · ');
 	}
 
-	localCodeQuip(facts: LocalScanFacts | null): string {
+	/** The name the sidebar gives the section of a folder; a worktree belongs to its repository's. */
+	sectionName(dir: string): string {
+		if (!dir) return '';
+		const root = con.ginfo[con.pk(dir)]?.main || dir;
+		return con.grpNames[con.pk(root)] || root.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || root;
+	}
+
+	localCodeQuip(facts: LocalScanFacts | null, section = ''): string {
 		if (!facts) return '';
-		const de = lang.current === 'de';
+		const project = section || facts.repo;
+		const de = this.lang === 'de';
 		if (facts.todos.length && (facts.dirtyCount === 0 || this.#pickIdx % 2 === 0)) {
 			const item = facts.todos[this.#pickIdx++ % facts.todos.length];
-			const where = `${item.file}:${item.line}`;
+			const where = `${project} (${item.file}:${item.line})`;
 			const taskPart = item.task ? ` (${item.task})` : '';
 			const pool = de
 				? [
@@ -313,26 +326,25 @@ class MascotStore {
 			const f0 = facts.dirtyFiles[0] || facts.repo;
 			const pool = de
 				? [
-						`Schon ${facts.dirtyCount} uncommittete Dateien auf „${facts.branch}“ (u. a. ${f0}) – mutig.`,
-						`Auf „${facts.branch}“ liegen ${facts.dirtyCount} geänderte Dateien rum. Committen wäre mal was.`
+						`Schon ${facts.dirtyCount} uncommittete Dateien in ${project} auf „${facts.branch}“ (u. a. ${f0}) – mutig.`,
+						`In ${project} auf „${facts.branch}“ liegen ${facts.dirtyCount} geänderte Dateien rum. Committen wäre mal was.`
 					]
 				: [
-						`${facts.dirtyCount} uncommitted files on "${facts.branch}" (including ${f0}) — living dangerously.`,
-						`"${facts.branch}" has ${facts.dirtyCount} dirty files. Ever heard of git commit?`
+						`${facts.dirtyCount} uncommitted files in ${project} on "${facts.branch}" (including ${f0}) — living dangerously.`,
+						`${project}: "${facts.branch}" has ${facts.dirtyCount} dirty files. Ever heard of git commit?`
 					];
 			return pool[this.#pickIdx++ % pool.length];
 		}
 		return '';
 	}
 
-	localQuip(event: MascotEvent, pageName = '', facts: LocalScanFacts | null = null): string {
+	localQuip(event: MascotEvent, pageName = '', facts: LocalScanFacts | null = null, section = ''): string {
 		if ((event === 'idle' || event === 'poke') && facts) {
-			const cq = this.localCodeQuip(facts);
+			const cq = this.localCodeQuip(facts, section);
 			if (cq) return cq;
 		}
-		const l = lang.current === 'de' ? 'de' : 'en';
 		const key = event === 'test' ? 'poke' : event;
-		const list = LOCAL_QUIPS[l][key];
+		const list = LOCAL_QUIPS[this.lang][key];
 		const fn = list[this.#pickIdx++ % list.length];
 		return fn(pageName || 'Glaring');
 	}
@@ -353,11 +365,12 @@ class MascotStore {
 		const rawDir = opts.dir || con.cur?.dir || con.secs[0] || '';
 		const tabCli = opts.tabCli ?? con.cur?.kind ?? '';
 		const rule = this.ruleFor(rawDir);
+		const section = this.sectionName(rawDir);
 
 		// Project rule: never call any AI CLI for this project! Local static keyword scan is 100% local & safe.
 		if (rule?.mode === 'local' && !opts.forceCli) {
 			const facts = await this.scanSection(rawDir);
-			return { text: this.localQuip(opts.event, opts.pageName, facts), via: facts ? 'local · scan' : 'local' };
+			return { text: this.localQuip(opts.event, opts.pageName, facts, section), via: facts ? 'local · scan' : 'local' };
 		}
 
 		// Determine effective CLI & model (project rule overrides global default).
@@ -398,12 +411,13 @@ class MascotStore {
 					event: opts.event,
 					pageName: opts.pageName || '',
 					tabTitle: opts.tabTitle || '',
+					project: section,
 					count: opts.count || 1,
 					dir: sendDir,
 					contextMode,
 					keywords: this.keywords,
 					facts: contextMode === 'keywords' ? cachedFacts : undefined,
-					lang: lang.current === 'de' ? 'de' : 'en',
+					lang: this.lang,
 					tone: this.tone,
 					cli,
 					model
@@ -421,7 +435,7 @@ class MascotStore {
 			}
 		}
 		const facts = cachedFacts || (await this.scanSection(rawDir));
-		return { text: this.localQuip(opts.event, opts.pageName, facts), via: facts ? 'local · scan' : 'local' };
+		return { text: this.localQuip(opts.event, opts.pageName, facts, section), via: facts ? 'local · scan' : 'local' };
 	}
 
 	/** Jumps straight to the target page (and opens its finished/waiting tab). */

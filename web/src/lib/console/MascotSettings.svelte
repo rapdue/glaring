@@ -121,6 +121,20 @@
 
 			{#if mascot.quips !== 'off'}
 				<div class={row}>
+					<span class={lab}>{t.mascot_lang()}<span class={desc}>{t.mascot_lang_desc()}</span></span>
+					{@render seg(
+						settings.get('mascotLang') || '',
+						[
+							['', t.mascot_lang_app()],
+							['de', 'Deutsch'],
+							['en', 'English']
+						],
+						(v) => settings.set('mascotLang', v || null),
+						'mascotLang'
+					)}
+				</div>
+
+				<div class={row}>
 					<span class={lab}>{t.mascot_tone()}</span>
 					{@render seg(
 						mascot.tone,

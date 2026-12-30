@@ -184,11 +184,14 @@ function cleanQuip(raw) {
 }
 
 /** Builds a short single-turn prompt for the mascot's remark. */
-function buildPrompt({ event = 'done', pageName = '', tabTitle = '', count = 1, lang = 'en', tone = 'cheeky', code = '' } = {}) {
+function buildPrompt({ event = 'done', pageName = '', tabTitle = '', count = 1, lang = 'en', tone = 'cheeky', code = '', project = '' } = {}) {
   const de = lang === 'de';
   const page = safeMeta(pageName, 40);
   const tab = safeMeta(tabTitle, 50);
   const n = Math.max(1, Math.min(99, Number(count) || 1));
+  const proj = safeMeta(project, 40);
+  // Counts and file names mean nothing without saying where they are.
+  const where = code && proj ? (de ? ` Der Code-Kontext gehört zum Projekt "${proj}": nenne das Projekt im Satz, wenn du etwas daraus erwähnst.` : ` The code context belongs to the project "${proj}": name the project whenever you mention anything from it.`) : '';
   const codeHint = code ? (de ? ` Aktueller Code-Kontext: ${code}. Beziehe dich konkret und witzig auf diesen Code, Dateinamen, Branch oder Commit!` : ` Current code context: ${code}. Reference this actual code, filename, branch, or commit wittily!`) : '';
 
   const toneDesc = {
@@ -227,8 +230,8 @@ function buildPrompt({ event = 'done', pageName = '', tabTitle = '', count = 1, 
   }
 
   return de
-    ? `Du bist das Glaring-Maskottchen: eine ${toneDesc}. ${situation}${codeHint} Antworte mit GENAU EINEM kurzen, witzigen Satz auf Deutsch (max. 130 Zeichen). Keine Anführungszeichen, keine Erklärung, keine Emojis am Anfang.`
-    : `You are the Glaring mascot: a ${toneDesc}. ${situation}${codeHint} Reply with EXACTLY ONE short, funny sentence in English (max 130 chars). No quotes, no explanation, no leading emojis.`;
+    ? `Du bist das Glaring-Maskottchen: eine ${toneDesc}. ${situation}${codeHint}${where} Antworte mit GENAU EINEM kurzen, witzigen Satz auf Deutsch (max. 130 Zeichen). Keine Anführungszeichen, keine Erklärung, keine Emojis am Anfang.`
+    : `You are the Glaring mascot: a ${toneDesc}. ${situation}${codeHint}${where} Reply with EXACTLY ONE short, funny sentence in English (max 130 chars). No quotes, no explanation, no leading emojis.`;
 }
 
 /**
