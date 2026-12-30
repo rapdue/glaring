@@ -298,6 +298,15 @@ const api = {
     fs.writeFileSync(p, buf);
     return { version: versionOf(buf), size: buf.length };
   },
+  // A new folder from the folder picker.
+  async mkdir(q) {
+    const name = String(q.name || '').trim();
+    if (!q.path || !name || name === '.' || name === '..' || /[\\/]/.test(name)) throw new Error('Not a folder name: ' + name);
+    const target = path.join(path.resolve(String(q.path)), name);
+    if (fs.existsSync(target)) throw new Error('Already exists: ' + target);
+    fs.mkdirSync(target);
+    return { path: target };
+  },
   async browse(q) {
     if (!q.path) {
       const drives = [];
@@ -972,7 +981,7 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact' || name === 'botsave' || name === 'botdelete' || name === 'skillsave' || name === 'skilldelete' || name === 'botstart' || name === 'spotifyact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'mkdir' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact' || name === 'botsave' || name === 'botdelete' || name === 'skillsave' || name === 'skilldelete' || name === 'botstart' || name === 'spotifyact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);

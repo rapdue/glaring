@@ -145,6 +145,8 @@
 	"no_sessions": "No sessions found",
 	"go_home": "Go to the default folder",
 	"root_folder": "Root folder",
+	"new_folder": "New folder",
+	"create": "Create",
 	"open_console_here": "Open a console in this folder",
 	"click_show_git": "Click: show git",
 	"broken_git": "broken .git",

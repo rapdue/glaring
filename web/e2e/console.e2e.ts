@@ -262,6 +262,21 @@ test('+ Section picks a folder; the git clone button can be hidden in the settin
 	await expect(page.locator('[data-clone-open]')).toBeHidden();
 });
 
+test('+ Section can create the folder it adds', async ({ page }) => {
+	const dir = tempDir('newdir');
+	await page.goto('/');
+	await page.locator('[data-pick-open]').click();
+	await page.locator('[data-pick-path]').fill(dir);
+	await page.locator('[data-pick-path]').press('Enter');
+	await page.locator('[data-pick-new]').click();
+	await page.locator('[data-pick-name]').fill('fresh');
+	await page.locator('[data-pick-name]').press('Enter');
+	await expect(page.locator('[data-pick-path]')).toHaveValue(path.join(dir, 'fresh'));
+	expect(fs.statSync(path.join(dir, 'fresh')).isDirectory()).toBe(true);
+	await page.locator('[data-pick-go]').click();
+	await expect(page.locator('.grp')).toHaveCount(2);
+});
+
 test('the + menu opens with one click again after picking from it', async ({ page, request }) => {
 	await saveSettings(request, { 'consoleTabs@e2e': null, consoleSecs: null, homeDir: tempDir('home') });
 	await page.goto('/');

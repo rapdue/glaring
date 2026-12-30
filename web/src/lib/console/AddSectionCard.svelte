@@ -4,7 +4,8 @@
 	import House from '@lucide/svelte/icons/house';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Folder from '@lucide/svelte/icons/folder';
-	import { get } from '#lib/api.js';
+	import FolderPlus from '@lucide/svelte/icons/folder-plus';
+	import { get, post } from '#lib/api.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import { settings } from '#lib/settings.svelte.js';
 	import { con } from './store.svelte.js';
@@ -16,12 +17,17 @@
 	let list = $state<Listing | null>(null);
 	let error = $state('');
 	let seq = 0;
+	// Name of the folder to create in the listed one; null: not asked for.
+	let newName = $state<string | null>(null);
+	let newError = $state('');
 
 	async function load(path: string) {
 		const n = ++seq;
 		input = path;
 		list = null;
 		error = '';
+		newName = null;
+		newError = '';
 		try {
 			const d = await get<Listing>('browse', { path });
 			if (n !== seq) return;
@@ -39,6 +45,26 @@
 	function close() {
 		open = false;
 		seq++;
+	}
+	// The new folder is opened, so Enter or the button adds it as a section.
+	async function create() {
+		const name = newName?.trim();
+		if (!name || !list?.path) return;
+		const n = seq;
+		try {
+			const d = await post<{ path: string }>('mkdir', { path: list.path, name });
+			if (n === seq) load(d.path);
+		} catch (e) {
+			if (n === seq) newError = (e as Error).message;
+		}
+	}
+	function newKey(e: KeyboardEvent) {
+		if (e.key !== 'Enter' && e.key !== 'Escape') return;
+		// Neither may reach the form: it would add the section or close the picker.
+		e.preventDefault();
+		e.stopPropagation();
+		if (e.key === 'Enter') create();
+		else newName = null;
 	}
 	function add(path: string) {
 		con.uncollapse(con.pk(path));
@@ -69,8 +95,16 @@
 			<button type="button" class={tib} title={t.go_home()} aria-label={t.go_home()} onclick={() => load(settings.homeDir())}><House class="size-3.5" /></button>
 			<button type="button" class={tib} title={t.parent_folder()} aria-label={t.parent_folder()} disabled={!list?.path} onclick={() => load(list?.parent || '')} data-pick-up><ArrowUp class="size-3.5" /></button>
 			<input class="w-full min-w-0 rounded-md border border-line-2 bg-background px-1.5 py-1 font-mono text-[11.5px] text-foreground outline-none focus:border-ring" aria-label={t.root_folder()} bind:value={input} {@attach (el) => (el.focus(), el.scrollIntoView({ block: 'nearest' }))} data-pick-path />
+			<button type="button" class={tib} title={t.new_folder()} aria-label={t.new_folder()} disabled={!list?.path} onclick={() => ((newName = ''), (newError = ''))} data-pick-new><FolderPlus class="size-3.5" /></button>
 			<button type="button" class={tib} title={t.close_esc()} aria-label={t.close_esc()} onclick={close} data-pick-close><X class="size-3.5" /></button>
 		</div>
+		{#if newName !== null}
+			<div class="flex items-center gap-1">
+				<input class="w-full min-w-0 rounded-md border border-line-2 bg-background px-1.5 py-1 font-mono text-[11.5px] text-foreground outline-none focus:border-ring" aria-label={t.new_folder()} placeholder={t.new_folder()} bind:value={newName} onkeydown={newKey} {@attach (el) => el.focus()} data-pick-name />
+				<button type="button" class="flex-none cursor-pointer rounded-md border border-line-2 px-2 py-1 text-foreground enabled:hover:bg-hover-2 disabled:cursor-default disabled:opacity-40" disabled={!newName.trim()} onclick={create} data-pick-create>{t.create()}</button>
+			</div>
+			{#if newError}<div class="break-words text-err" role="alert">{newError}</div>{/if}
+		{/if}
 		<div class="max-h-52 overflow-y-auto rounded-md border border-line-2 bg-background py-0.5">
 			{#if error}
 				<div class="p-2 break-words text-err" role="alert">{error}</div>
