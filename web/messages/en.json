@@ -542,5 +542,20 @@
 	"bot_weekdays": "Monday to Friday only",
 	"bot_pr_note": "Needs the GitHub CLI (gh), signed in. Glaring looks every 5 minutes while it runs; only requests that arrive from now on start the bot. Nothing is posted to GitHub.",
 	"bot_daily_note": "Only while Glaring runs. A time that was missed that day is made up when Glaring starts.",
-	"bot_pr_number": "Pull request number (optional)"
+	"bot_pr_number": "Pull request number (optional)",
+	"spotify_desc": "Controls in the sidebar for what Spotify plays. Needs Spotify Premium and an app of your own: create one in the developer dashboard, add the redirect URI below and enter its client ID. The login stays on the computer Glaring runs on.",
+	"spotify_idle": "Nothing playing",
+	"spotify_play": "Play",
+	"spotify_pause": "Pause",
+	"spotify_previous": "Previous track",
+	"spotify_next": "Next track",
+	"spotify_position": "Position",
+	"spotify_volume": "Volume",
+	"spotify_devices": "Devices",
+	"spotify_no_device": "No device found. Open Spotify somewhere.",
+	"spotify_connected": "Connected",
+	"spotify_not_connected": "Not connected",
+	"spotify_connect": "Connect",
+	"spotify_disconnect": "Disconnect",
+	"spotify_open_login": "Open the Spotify login"
 }

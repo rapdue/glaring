@@ -72,6 +72,10 @@ browser tab, and comes back after a restart.
 - **Folder views.** *Settings → General* adds web pages of your own (a board, a dashboard, a dev
   server's preview) as buttons next to Files and Changes; `{folder}` in the address is the folder of
   the tab. A page that forbids being framed stays empty.
+- **Spotify.** Connected under *Settings → General*, the sidebar shows what plays, above the usage:
+  play, pause, skip, position, volume and device. It needs Spotify Premium and your own app from the
+  [Spotify developer dashboard](https://developer.spotify.com/dashboard): Glaring shows the redirect
+  URI to add there. The login and its tokens stay in Glaring's data folder (`spotify.json`).
 - **Sessions survive.** Open tabs and their output are kept by the server; after a restart the AI
   CLIs resume their last session. Old sessions can be reopened from the history.
   With the hooks on, each tab of Claude Code, Codex, GitHub Copilot and Antigravity remembers its
