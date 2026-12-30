@@ -99,7 +99,6 @@
 		onkeydown={() => {}}
 	>
 		{#if col}<ChevronRight class="size-3.5 flex-none text-dim" />{:else}<ChevronDown class="size-3.5 flex-none text-dim" />{/if}
-		{#if trees.length}<span class="flex flex-none items-center gap-0.5 rounded-full border border-line-2 bg-field/80 px-1.5 py-px font-mono text-[10px] text-dim tabular-nums" title={treesTitle} data-wt-badge><Split class="size-2.5" />{trees.length}</span>{/if}
 		{#if renaming}
 			<InlineEdit value={con.grpNames[g.key] || g.name} onsave={(v) => con.renameGroup(g.key, v)} ondone={() => (con.renaming = null)} />
 		{:else}
@@ -114,6 +113,7 @@
 				data-gt>{con.grpNames[g.key] || g.name}</span
 			>
 		{/if}
+		{#if trees.length}<span class="flex flex-none items-center gap-0.5 rounded-full border border-line-2 bg-field/80 px-1.5 py-px font-mono text-[10px] text-dim tabular-nums" title={treesTitle} data-wt-badge><Split class="size-2.5" />{trees.length}</span>{/if}
 		{#if g.page}<span class="max-w-[80px] flex-none truncate rounded-full border border-line-2 bg-field/80 px-1.5 py-px text-[10px] text-dim" title={t.on_page({ name: g.page })} data-on-page>{g.page}</span>{/if}
 		{#if work}<span class="spin" title={t.session_running()}></span>{/if}
 		<span class="flex-1"></span>
