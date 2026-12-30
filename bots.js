@@ -233,6 +233,17 @@ function createBots({ store, dir, tabs = () => [], gh = ghRun }) {
     return { cwd, shell: bot.cli, title: pr ? `${bot.name} #${pr}` : bot.name, task: run };
   }
 
+  /** A run of its own text, without a bot. Returns the id a tab is opened with. */
+  function prepare({ cli, rights, task, now = new Date() }) {
+    if (!RIGHTS[cli]?.[rights]) throw new Error('Unknown CLI: ' + cli);
+    prune(now.getTime());
+    const run = crypto.randomBytes(12).toString('hex');
+    fs.mkdirSync(taskDir, { recursive: true });
+    fs.writeFileSync(path.join(taskDir, run + '.md'), task);
+    fs.writeFileSync(path.join(taskDir, run + '.json'), JSON.stringify({ cli, rights, sent: false, depth: 0 }));
+    return run;
+  }
+
   const repoOf = d => {
     const p = path.resolve(worktrees.mainCheckout(d) || d);
     return process.platform === 'win32' ? p.toLowerCase() : p;
@@ -265,7 +276,7 @@ function createBots({ store, dir, tabs = () => [], gh = ghRun }) {
     return { prompt, flags };
   }
 
-  return { list, save, remove, skills, saveSkill, removeSkill, projectFiles, start, launch, rights: rightsOf, depthOf, sameRepo, reviewRequests };
+  return { list, save, remove, prepare, skills, saveSkill, removeSkill, projectFiles, start, launch, rights: rightsOf, depthOf, sameRepo, reviewRequests };
 }
 
 module.exports = { createBots, cleanBot };

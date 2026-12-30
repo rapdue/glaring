@@ -45,6 +45,7 @@ const PAGE_TOOL = {
     properties: {
       title: { type: 'string', description: 'Short title of the page' },
       html: { type: 'string', description: 'The whole HTML document' },
+      prompt: { type: 'string', description: 'What to do to build this page again with current data, as a task for an agent that knows nothing of this conversation: what was asked, the data sources and how to query them, filters and layout. The user can run it from the page, also at set times. Give it whenever the data can change.' },
     },
     required: ['title', 'html'],
   },
@@ -73,7 +74,7 @@ function readPage(saved, title) {
 function cleanPage(args) {
   const title = typeof args?.title === 'string' ? args.title.trim().slice(0, 200) : '';
   const html = typeof args?.html === 'string' ? args.html : '';
-  return title && html.trim() && html.length <= MAX_PAGE ? { title, html } : null;
+  return title && html.trim() && html.length <= MAX_PAGE ? { title, html, prompt: typeof args?.prompt === 'string' ? args.prompt : '' } : null;
 }
 
 const agentProp = { type: 'string', description: 'Name of the bot, as list_agents gives it' };

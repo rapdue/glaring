@@ -54,7 +54,7 @@ function openStore(file) {
     create table if not exists settings (key text primary key, value text not null);
     create table if not exists ai_time (day text not null, kind text not null, sec integer not null default 0, primary key (day, kind));
     -- pages an AI CLI shows (show_page): kept until they or their section are closed
-    create table if not exists docs (id integer primary key autoincrement, dir text not null, title text not null, html text not null, updated integer not null, unique (dir, title));
+    create table if not exists docs (id integer primary key autoincrement, dir text not null, title text not null, html text not null, updated integer not null, refresh text not null default '{}', unique (dir, title));
     create table if not exists section_time (day text not null, dir text not null, sec integer not null default 0, primary key (day, dir));
     create table if not exists passkeys (id text primary key, public_key blob not null, counter integer not null, name text not null, created integer not null, used integer not null);
     create table if not exists logins (hash text primary key, passkey text not null, label text not null, created integer not null, used integer not null);
@@ -63,6 +63,8 @@ function openStore(file) {
     -- logins that are a paired Glaring (auth.js), not a browser
     create table if not exists paired_logins (hash text primary key);
   `);
+  // Pages saved before they could be built again.
+  if (!db.prepare(`select 1 from pragma_table_info('docs') where name = 'refresh'`).get()) db.exec(`alter table docs add column refresh text not null default '{}'`);
   if (fresh) db.exec(`insert or ignore into meta (key, value) values ('new_install', '1')`);
   const q = {
     initialized: db.prepare(`select 1 from meta where key = 'initialized'`),
@@ -82,7 +84,8 @@ function openStore(file) {
     secSince: db.prepare(`select day, dir, sec from section_time where day >= ?`),
     clearSecDay: db.prepare(`delete from section_time where day = ?`),
     putDoc: db.prepare(`insert into docs (dir, title, html, updated) values (?, ?, ?, ?) on conflict (dir, title) do update set html = excluded.html, updated = excluded.updated returning id`),
-    docs: db.prepare(`select id, dir, title, updated from docs order by id`),
+    docs: db.prepare(`select id, dir, title, updated, refresh from docs order by id`),
+    setRefresh: db.prepare(`update docs set refresh = ? where id = ?`),
     doc: db.prepare(`select html from docs where id = ?`),
     removeDoc: db.prepare(`delete from docs where id = ?`),
   };
@@ -248,7 +251,9 @@ function openStore(file) {
     // Pages of the sections (dir: the folder of the tab that showed it). One of the same title in the
     // same folder is replaced. Returns its id.
     putDoc: ({ dir, title, html }, now = Date.now()) => q.putDoc.get(dir, title, html, now).id,
-    docs: () => q.docs.all(),
+    docs: () => q.docs.all().map(d => ({ ...d, refresh: JSON.parse(d.refresh) })),
+    // How a page is built again (page-refresh.js).
+    setRefresh(id, value) { q.setRefresh.run(JSON.stringify(value), id); },
     doc: id => q.doc.get(id) || null,
     removeDocs(ids) { tx(() => { for (const id of ids) q.removeDoc.run(id); }); },
 

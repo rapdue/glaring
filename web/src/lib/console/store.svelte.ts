@@ -33,7 +33,10 @@ export type Pod = { running: number; total: number; services: string[]; engines?
 /** A sidebar page (workspace) with its own sections, e.g. work and private. */
 export type Page = { id: string; name: string };
 /** A saved page of an AI CLI (show_page); dir: the folder of its section. */
-export type DocMeta = { id: number; dir: string; title: string; updated: number };
+export type DocMeta = { id: number; dir: string; title: string; updated: number; refresh: DocRefresh };
+/** How a page is built again (page-refresh.js); pending: a run has not shown it yet. */
+export type DocSchedule = { type: 'every'; minutes: number } | { type: 'daily'; time: string };
+export type DocRefresh = { prompt?: string; cli?: string; yolo?: boolean; schedule?: DocSchedule | null; pending?: boolean; ran?: number };
 /** The page that shows the sections of every page. */
 export const ALL = '__all__';
 export type SortMode = 'fixed' | 'alpha' | 'done';

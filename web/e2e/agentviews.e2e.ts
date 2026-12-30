@@ -60,6 +60,18 @@ test('a page of the CLI is cut off from the network and only offers text', async
 	await expect(page.locator('[data-doc]')).toContainText('Slow tests');
 	await expect(doc.locator('#x')).toHaveText('"quoted" & done');
 
+	// The page can be told how to be built again.
+	await page.locator('[data-doc-setup]').click();
+	await page.locator('[data-doc-prompt]').fill('list the slow tests');
+	await page.locator('[data-doc-when]').selectOption('daily');
+	await page.locator('[data-doc-time]').fill('07:30');
+	await page.locator('[data-doc-save]').click();
+	await expect(page.locator('[data-doc-settings]')).toBeHidden();
+	await page.locator('[data-doc-setup]').click();
+	await expect(page.locator('[data-doc-prompt]')).toHaveValue('list the slow tests');
+	await expect(page.locator('[data-doc-time]')).toHaveValue('07:30');
+	await page.locator('[data-doc-setup]').click();
+
 	// Closing the section asks first; refused, everything stays.
 	const asked: string[] = [];
 	page.once('dialog', (d) => (asked.push(d.message()), d.dismiss()));

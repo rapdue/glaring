@@ -17,6 +17,7 @@ const instance = require('./instance');
 const { createMcp, mcpConfig, copilotConfig, opencodeConfig } = require('./mcp');
 const { createHandover } = require('./handover');
 const { createTriggers } = require('./triggers');
+const { createPageRefresh } = require('./page-refresh');
 const { createSubagents } = require('./subagents');
 const { createLimits } = require('./limits');
 const { createSpotify } = require('./spotify');
@@ -215,8 +216,13 @@ const api = {
   // The pages of the sections (show_page): the list, one page, and deleting.
   docs() { return { docs: getStore().docs() }; },
   doc(q) { return getStore().doc(Number(q.id) || 0) || {}; },
+  // How a page is built again: what the user set, and doing it now (page-refresh.js).
+  docsave(p) { pageRefresh.save(Number(p.id), p); docsChanged(); return {}; },
+  docrefresh(p) { pageRefresh.start(Number(p.id)); docsChanged(); return {}; },
   docdelete(p) {
-    getStore().removeDocs((Array.isArray(p.ids) ? p.ids : []).filter(Number.isInteger));
+    const ids = (Array.isArray(p.ids) ? p.ids : []).filter(Number.isInteger);
+    for (const d of getStore().docs()) if (ids.includes(d.id) && d.refresh.tab) dropRun(d.refresh.tab);
+    getStore().removeDocs(ids);
     docsChanged();
     return {};
   },
@@ -981,7 +987,7 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'mkdir' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact' || name === 'botsave' || name === 'botdelete' || name === 'skillsave' || name === 'skilldelete' || name === 'botstart' || name === 'spotifyact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'docsave' || name === 'docrefresh' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'mkdir' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact' || name === 'botsave' || name === 'botdelete' || name === 'skillsave' || name === 'skilldelete' || name === 'botstart' || name === 'spotifyact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
@@ -1072,6 +1078,9 @@ process.on('exit', () => tunnel.stop());
 const docsChanged = () => getStore().saveSettings({ set: { docsRev: String(Date.now()) } });
 // A page belongs to the section of the tab that showed it: its folder, as the windows saved it.
 function pageDir(id) {
+  // A run that builds a page again writes to that page, wherever its CLI works.
+  const own = pageRefresh.ownerOf(id);
+  if (own) return own.dir;
   const session = ptySessions.peek(id);
   if (!session) return null;
   let tab;
@@ -1084,10 +1093,13 @@ function savedPages(id) {
   if (!dir) return null;
   return getStore().docs().filter(d => d.dir === dir).map(d => ({ title: d.title, html: () => getStore().doc(d.id)?.html || '' }));
 }
-function showPage(id, { title, html }) {
+function showPage(id, { title, html, prompt }) {
   const dir = pageDir(id);
   if (!dir) return false;
   const doc = getStore().putDoc({ dir, title, html });
+  let tab;
+  try { tab = JSON.parse(getStore().getSettings().settings['consoleTabs@' + SERVER_ID] || '[]').find(t => t.id === id); } catch {}
+  pageRefresh.shown(doc, { prompt, cli: tab?.kind || tab?.shell || 'claude' });
   docsChanged();
   return ptySessions.show(id, doc);
 }
@@ -1104,7 +1116,13 @@ function openRun(run) {
   let secs = [];
   try { secs = JSON.parse(st.getSettings().settings.consoleSecs || '[]'); } catch {}
   if (!secs.some(d => key(d) === key(run.cwd))) st.saveSettings({ set: { consoleSecs: JSON.stringify([...secs, run.cwd]) } });
+  return id;
 }
+function dropRun(id) {
+  ptySessions.kill(id);
+  getStore().saveTabs({ key: 'consoleTabs@' + SERVER_ID, remove: [id] });
+}
+const pageRefresh = createPageRefresh({ store: getStore, bots, serverId: () => SERVER_ID, alive: id => ptySessions.has(id), open: openRun, drop: dropRun });
 const handover = createHandover({ bots, sessions: ptySessions, open: openRun });
 const triggers = createTriggers({ bots, store: getStore, serverId: () => SERVER_ID, open: openRun });
 const mcp = createMcp({ ask: ptySessions.ask, show: showPage, pages: savedPages, handover, version: VERSION });
@@ -1264,7 +1282,7 @@ async function start(port = PORT, host = HOST, { token = null, id = process.env.
     writeMcpConfig();
     syncAgentHooks();
     try { adoptOldTabs(id); } catch {}
-    setInterval(() => triggers.tick(), 60000).unref();
+    setInterval(() => { triggers.tick(); pageRefresh.tick(); }, 60000).unref();
     await mobile.restore();
     await remoteLink.restore();
     if (!gate) await tunnel.restore();

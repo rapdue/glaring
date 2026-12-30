@@ -172,12 +172,12 @@
 			{#each g.list as tab (tab.id)}<TabCard {tab} /><SubagentList {tab} />{/each}
 		</div>
 	{/if}
-	{#if !col}<DocList section={g.key} />{/if}
 	{#if !col && g.kids.length}
 		<div class="flex flex-col gap-0.5 px-1.5 pb-1.5">
 			{#each g.kids as kid (kid.key)}<Worktree g={kid} />{/each}
 		</div>
 	{/if}
+	{#if !col}<DocList section={g.key} />{/if}
 </div>
 
 <style>

@@ -241,7 +241,11 @@ setup guide.
   builds shows as a page. The page has no network access; a button on it can put text into the input
   line, which you send yourself. A page can show picture files of the computer, such as screenshots. Pages are saved under their section, survive restarts and are deleted
   only when you delete them or close the section, which asks first. For the same tabs as
-  questions on a page.
+  questions on a page. A page with a prompt can be
+  built again: the button on it starts the AI CLI in a tab "↻ title", which replaces the one of the
+  run before, and the clock sets it to run every few minutes or hours, or daily. The agent sends the
+  prompt along with the page; you can change it. Permission prompts stop a run until you answer
+  them, unless you switch them off for that page. Times count only while Glaring runs.
 - **Folder views.** *Settings → General* adds web pages of your own (a board, a dashboard, a dev
   server's preview) as buttons next to Files and Changes; `{folder}` in the address is the folder of
   the tab. A page that forbids being framed stays empty.
