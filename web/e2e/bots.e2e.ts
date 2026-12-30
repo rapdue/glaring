@@ -50,9 +50,9 @@ test('a bot is made, edited, started as a tab and deleted', async ({ page, reque
 	await page.locator('[data-hand="Reviewer"]').click();
 	await expect.poll(() => sent).toMatchObject({ handover: true });
 
-	page.on('dialog', (d) => d.accept());
 	await page.locator('[data-nav="bots"]').click();
 	await page.locator('[data-bot="Reviewer"] [data-bot-edit]').click();
 	await page.locator('[data-bot-dialog] button', { hasText: 'Delete' }).last().click();
+	await page.locator('[data-confirm-ok]').click();
 	await expect(page.locator('[data-bot="Reviewer"]')).toHaveCount(0);
 });

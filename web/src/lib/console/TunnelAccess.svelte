@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Settings row for access through a Cloudflare Tunnel (tunnel.js): host name, token, switch, passkey.
+	import { ask } from '#lib/confirm.svelte.js';
 	import { onMount } from 'svelte';
 	import { get, post } from '#lib/api.js';
 	import { t } from '#lib/i18n.svelte.js';
@@ -93,7 +94,7 @@
 				<button type="button" class={btn} onclick={async () => (link = (await act({ action: 'link' }))?.link || '')} data-tunnel-link>{t.tunnel_link()}</button>
 				<span class="flex-1">{t.tunnel_passkeys({ count: st.passkeys })}</span>
 				{#if st.passkeys}
-					<button type="button" class={btn} onclick={() => confirm(t.tunnel_forget_confirm()) && act({ action: 'forget' })}>{t.tunnel_forget()}</button>
+					<button type="button" class={btn} onclick={async () => (await ask(t.tunnel_forget_confirm(), t.remove())) && act({ action: 'forget' })}>{t.tunnel_forget()}</button>
 				{/if}
 			</div>
 		{/if}

@@ -19,7 +19,7 @@ test('add a machine via SSH: from the switcher, refused input, the error and rem
 	await expect(page.locator('[data-ssh-status=error]')).toContainText('No ssh program');
 	await expect(page.locator('[data-server] [data-remote-reconnect]')).toBeVisible();
 
-	page.on('dialog', (d) => d.accept());
 	await page.locator('[data-server] [data-remote-forget]').click();
+	await page.locator('[data-confirm-ok]').click();
 	await expect(page.locator('[data-server]')).toHaveCount(0);
 });

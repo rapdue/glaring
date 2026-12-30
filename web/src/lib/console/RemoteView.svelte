@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Over the whole window while a paired server is shown: its page, and below it the bar with the
 	// machine switcher, where it also is in the local sidebar.
+	import { ask } from '#lib/confirm.svelte.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import { settings } from '#lib/settings.svelte.js';
 	import { remote } from './remote.svelte.js';
@@ -13,8 +14,8 @@
 	const server = $derived(remote.paired.find((s) => s.id === remote.current));
 	const version = $derived(remote.state?.version || '');
 
-	function update() {
-		if (server && confirm(t.remote_update_confirm({ version }))) remote.act('update', { id: server.id });
+	async function update() {
+		if (server && (await ask(t.remote_update_confirm({ version })))) remote.act('update', { id: server.id });
 	}
 	// A server's page may focus its terminal while it is hidden (servers up to 2.0 do when they load):
 	// the keys would go to a machine that is not seen. The element that had them gets them back.

@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Settings of a remote server: who can log in, and who is logged in.
+	import { ask } from '#lib/confirm.svelte.js';
 	import { onMount } from 'svelte';
 	import { deviceName, devices, logOut, registerPasskey, removeDevice, type Devices } from '#lib/auth.js';
 	import { lang, t } from '#lib/i18n.svelte.js';
@@ -34,7 +35,7 @@
 		{#each list?.passkeys || [] as p (p.id)}
 			<div class={row} data-passkey>
 				<span class={lab}>{p.name}<span class="text-[11px] text-dim">{t.last_used({ when: when(p.used) })}</span></span>
-				<button class={btn} onclick={() => confirm(t.passkey_remove_confirm({ name: p.name })) && run(() => removeDevice({ passkey: p.id }))}>{t.remove()}</button>
+				<button class={btn} onclick={async () => (await ask(t.passkey_remove_confirm({ name: p.name }), t.remove())) && run(() => removeDevice({ passkey: p.id }))}>{t.remove()}</button>
 			</div>
 		{/each}
 		<div class={row}>

@@ -2,6 +2,7 @@
 // section, running time and notifications. Sections, names, colours and the tab list live in the
 // shared settings (database), so every Glaring window shows the same sidebar.
 
+import { ask } from '#lib/confirm.svelte.js';
 import { get, post } from '#lib/api.js';
 import { AGENT_IDS, HOOK_CLIS, AGENTS, isAgent } from '#lib/agents.js';
 import { t } from '#lib/i18n.svelte.js';
@@ -627,8 +628,8 @@ class ConsoleStore implements TabHost {
 		this.docOpen = 0;
 		requestAnimationFrame(() => this.cur?.term.focus());
 	}
-	deleteDoc(doc: DocMeta) {
-		if (confirm(t.doc_delete_confirm({ title: doc.title }))) this.#removeDocs([doc]);
+	async deleteDoc(doc: DocMeta) {
+		if (await ask(t.doc_delete_confirm({ title: doc.title }), t.doc_delete())) this.#removeDocs([doc]);
 	}
 	#removeDocs(docs: DocMeta[]) {
 		if (!docs.length) return;
@@ -729,14 +730,14 @@ class ConsoleStore implements TabHost {
 	}
 
 	/** false: the user keeps the section, because of its saved pages. */
-	confirmClose(key: string) {
+	async confirmClose(key: string) {
 		const n = this.docsIn(key).length;
-		return !n || confirm(t.section_close_confirm({ count: String(n) }));
+		return !n || ask(t.section_close_confirm({ count: String(n) }), t.close());
 	}
 
 	/** Closes a section with its tabs and saved pages. asked: confirmClose was answered already. */
-	closeGroup(key: string, asked = false) {
-		if (!asked && !this.confirmClose(key)) return;
+	async closeGroup(key: string, asked = false) {
+		if (!asked && !(await this.confirmClose(key))) return;
 		this.#removeDocs(this.docsIn(key));
 		for (const t of this.tabs.filter((t) => this.pk(t.dir) === key)) this.closeTab(t.id);
 		this.#removeSection(key);
@@ -885,9 +886,9 @@ class ConsoleStore implements TabHost {
 	/** Removes a worktree with its terminals; nothing is closed when it cannot be removed. */
 	async removeWorktree(key: string, dir: string) {
 		await post('worktreeremove', { path: dir, check: true });
-		if (!this.confirmClose(key)) return;
+		if (!(await this.confirmClose(key))) return;
 		const main = this.ginfo[key]?.main;
-		this.closeGroup(key, true);
+		await this.closeGroup(key, true);
 		await post('worktreeremove', { path: dir });
 		if (main) this.fetchInfo(main);
 	}

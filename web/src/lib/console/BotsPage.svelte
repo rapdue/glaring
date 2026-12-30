@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ask } from '#lib/confirm.svelte.js';
 	import Play from '@lucide/svelte/icons/play';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -46,7 +47,7 @@
 		con.addTab(r.cwd, r.shell, { title: r.title, customTitle: true, kind: r.shell, task: r.task });
 	}
 	async function remove(bot: Bot) {
-		if (!confirm(t.bot_delete_confirm({ name: bot.name }))) return;
+		if (!(await ask(t.bot_delete_confirm({ name: bot.name }), t.remove()))) return;
 		await post('botdelete', { id: bot.id });
 		open = null;
 		await load();

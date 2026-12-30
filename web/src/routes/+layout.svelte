@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import './layout.css';
 	import { lang } from '#lib/i18n.svelte.js';
 	import { settings } from '#lib/settings.svelte.js';
@@ -22,3 +23,4 @@
 </script>
 
 {@render children()}
+<ConfirmDialog />

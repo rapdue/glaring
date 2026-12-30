@@ -183,11 +183,12 @@ test('pair with servers, work in a terminal, hear of it, switch and remove them'
 	await menu.locator('[data-machine-manage]').click();
 	await expect(page.locator('[data-linked]')).toHaveCount(2);
 	await shot(page, 'settings-two');
-	page.on('dialog', (d) => d.accept());
 	await page.locator('[data-remote-forget]').first().click();
+	await page.locator('[data-confirm-ok]').click();
 	await expect(page.locator('[data-linked]')).toHaveCount(1);
 	await expect(frames).toHaveCount(1);
 	await page.locator('[data-remote-forget]').click();
+	await page.locator('[data-confirm-ok]').click();
 	await expect(page.locator('[data-linked]')).toHaveCount(0);
 	await expect(page.locator('[data-remote-view]')).toHaveCount(0);
 	await expect(switcher).toContainText('This computer');

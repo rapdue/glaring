@@ -5,6 +5,8 @@
 	import { get, post } from '#lib/api.js';
 	import { isAgent } from '#lib/agents.js';
 	import { t } from '#lib/i18n.svelte.js';
+	import { settings } from '#lib/settings.svelte.js';
+	import { resolveTheme } from '#lib/themes.js';
 	import { con, type DocMeta } from './store.svelte.js';
 	import { docFrame } from './doc-frame.js';
 	import DocRefresh from './DocRefresh.svelte';
@@ -40,6 +42,14 @@
 			.catch(() => {});
 	});
 
+	// Built again when the theme changes.
+	const framed = $derived.by(() => {
+		// Set here too: the layout's own effect may run after this.
+		document.documentElement.dataset.theme = resolveTheme(settings.get('theme'));
+		const css = getComputedStyle(document.documentElement);
+		return html && docFrame(html, (name) => css.getPropertyValue('--' + name).trim());
+	});
+
 	const btn = 'flex size-7 flex-none cursor-pointer items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
 
 	function onMessage(e: MessageEvent<{ glaring?: string; text?: unknown }>) {
@@ -70,8 +80,8 @@
 		{#key doc.id}<DocRefresh {doc} onclose={() => (settingUp = 0)} />{/key}
 	{/if}
 	{#if html}
-		{#key html}
-			<iframe bind:this={frame} class="min-h-0 w-full flex-1 bg-white" title={doc.title} sandbox="allow-scripts" srcdoc={docFrame(html)}></iframe>
+		{#key framed}
+			<iframe bind:this={frame} class="min-h-0 w-full flex-1 bg-background" title={doc.title} sandbox="allow-scripts" srcdoc={framed}></iframe>
 		{/key}
 	{/if}
 </div>

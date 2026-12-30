@@ -17,6 +17,7 @@
 
 <script lang="ts">
 	// Edit a bot, or start it.
+	import { ask } from '#lib/confirm.svelte.js';
 	import { untrack } from 'svelte';
 	import { get, post } from '#lib/api.js';
 	import { AGENTS } from '#lib/agents.js';
@@ -127,7 +128,7 @@
 		});
 	const removeSkill = (name: string) =>
 		run(async () => {
-			if (!confirm(t.bot_skill_delete_confirm({ name }))) return;
+			if (!(await ask(t.bot_skill_delete_confirm({ name }), t.remove()))) return;
 			await post('skilldelete', { name });
 			b.skills = b.skills.filter((n) => n !== name);
 			skill = null;

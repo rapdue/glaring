@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Settings: the paired servers, and pairing one more.
+	import { ask } from '#lib/confirm.svelte.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import { remote, type RemoteServer } from './remote.svelte.js';
 	import { btn, desc, lab, row } from './settings-ui.js';
@@ -44,11 +45,11 @@
 			sshError = e instanceof Error ? e.message : String(e);
 		}
 	}
-	function forget(s: RemoteServer) {
-		if (confirm(t.remote_forget_confirm({ host: remote.host(s) }))) run('forget', { id: s.id });
+	async function forget(s: RemoteServer) {
+		if (await ask(t.remote_forget_confirm({ host: remote.host(s) }), t.remove())) run('forget', { id: s.id });
 	}
-	function update(s: RemoteServer) {
-		if (confirm(t.remote_update_confirm({ version: info!.version }))) remote.act('update', { id: s.id });
+	async function update(s: RemoteServer) {
+		if (await ask(t.remote_update_confirm({ version: info!.version }))) remote.act('update', { id: s.id });
 	}
 </script>
 

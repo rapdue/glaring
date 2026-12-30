@@ -36,7 +36,8 @@ const TOOL = {
 const PAGE_TOOL = {
   name: 'show_page',
   description: 'Show the user an HTML page in Glaring, next to this terminal: a report, table, chart, diagram or comparison. Use it when the user asks to see something "in Glaring" that is not a question. '
-    + 'The page must be one self-contained document with inline CSS and JavaScript, and set its own background and text colour: it has no network access, and only data: images and fonts load. '
+    + 'The page must be one self-contained document with inline CSS and JavaScript: it has no network access, and only data: images and fonts load. '
+    + 'It follows the theme of Glaring: background and text colour are already set, so do not set your own; for cards, lines and accents use var(--card), var(--border), var(--muted-foreground), var(--primary) and var(--primary-foreground). '
     + 'To show a picture file of this machine (e.g. a screenshot), write <img src="ABSOLUTE PATH">: Glaring puts it into the page (PNG, JPEG, GIF, WebP, up to 5 MB each and 50 MB together). '
     + 'A button may offer a follow-up with parent.postMessage({glaring: "reply", text: "..."}, "*"): the text is put into the user\'s input line, and the user decides whether to send it. '
     + 'The page is kept with the project until the user deletes it. A page with the same title replaces the earlier one; use a new title for a new page. To change a page you do not have any more, get it with read_page first. The call returns at once.',

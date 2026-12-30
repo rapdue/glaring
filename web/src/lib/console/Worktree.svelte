@@ -33,7 +33,8 @@
 
 <svelte:document onvisibilitychange={refresh} />
 
-<div class="ml-3 border-l border-line-2 pl-1" data-worktree={g.key}>
+<!-- A box of its own inside the section, its tabs and pages in it. -->
+<div class="mt-1 rounded-lg border border-line-2 bg-background p-0.5 [&_[data-docs]]:px-0 [&_[data-docs]]:pb-0" data-worktree={g.key}>
 	<div
 		class="group/wt flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 select-none hover:bg-hover"
 		role="button"

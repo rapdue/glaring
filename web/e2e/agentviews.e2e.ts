@@ -40,6 +40,9 @@ test('a page of the CLI is cut off from the network and only offers text', async
 	const doc = page.frameLocator('[data-doc] iframe').frameLocator('iframe');
 	await expect(doc.locator('#x')).toHaveText('"quoted" & done');
 	if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+	// The page sets no colours: it has those of the theme.
+	const background = () => doc.locator('html').evaluate((e) => getComputedStyle(e).backgroundColor);
+	expect(await background()).toBe('rgb(36, 41, 51)');
 	await doc.getByText('Do it').click();
 	await expect(page.locator('[data-doc-offered="ok"]')).toBeVisible();
 	await doc.locator('#leave').click();
@@ -73,16 +76,16 @@ test('a page of the CLI is cut off from the network and only offers text', async
 	await page.locator('[data-doc-setup]').click();
 
 	// Closing the section asks first; refused, everything stays.
-	const asked: string[] = [];
-	page.once('dialog', (d) => (asked.push(d.message()), d.dismiss()));
+	const asked = page.locator('[data-confirm]');
 	await page.locator('[data-close-grp]').dispatchEvent('click');
+	await expect(asked).toContainText('saved pages (1)');
+	await page.keyboard.press('Escape');
+	await expect(asked).toHaveCount(0);
 	await expect(page.locator('[data-doc-row]')).toHaveCount(1);
-	page.once('dialog', (d) => (asked.push(d.message()), d.accept()));
 	await page.locator('[data-close-grp]').dispatchEvent('click');
+	await page.locator('[data-confirm-ok]').click();
 	await expect(page.locator('[data-doc-row]')).toHaveCount(0);
 	await expect(page.locator('[data-doc]')).toHaveCount(0);
-	expect(asked).toHaveLength(2);
-	expect(asked[0]).toContain('saved pages (1)');
 	await expect.poll(async () => (await (await request.get('/api/docs')).json()).docs).toEqual([]);
 	server.close();
 });
