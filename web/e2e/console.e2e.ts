@@ -277,6 +277,24 @@ test('+ Section can create the folder it adds', async ({ page }) => {
 	await expect(page.locator('.grp')).toHaveCount(2);
 });
 
+test('a tunnel that is set up is switched from the sidebar', async ({ page }) => {
+	// No real tunnel: its state is made up.
+	let on = false;
+	const status = () => ({ on, hostname: 'glaring.example.com', port: 4457, hasToken: true, running: on, connected: on, installed: true, error: '', passkeys: 0 });
+	await page.route('**/api/tunnel', (route) => route.fulfill({ json: status() }));
+	await page.route('**/api/tunnelact', (route) => {
+		on = route.request().postDataJSON().action === 'on';
+		return route.fulfill({ json: status() });
+	});
+	await page.goto('/');
+	const button = page.locator('[data-nav="tunnel"]');
+	await expect(button).toHaveAttribute('aria-pressed', 'false');
+	await button.click();
+	await expect(button).toHaveAttribute('aria-pressed', 'true');
+	await button.click();
+	await expect(button).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('the + menu opens with one click again after picking from it', async ({ page, request }) => {
 	await saveSettings(request, { 'consoleTabs@e2e': null, consoleSecs: null, homeDir: tempDir('home') });
 	await page.goto('/');

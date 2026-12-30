@@ -145,6 +145,8 @@
 	"no_sessions": "Keine Sessions gefunden",
 	"go_home": "Zum Standard-Ordner",
 	"root_folder": "Root-Ordner",
+	"tunnel_quick_off": "Cloudflare-Tunnel ist aus: einschalten",
+	"tunnel_quick_on": "Cloudflare-Tunnel ist an ({url}): ausschalten",
 	"save": "Speichern",
 	"doc_refresh": "Seite aktualisieren",
 	"doc_refresh_setup": "Einstellungen zum Aktualisieren",

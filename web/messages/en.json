@@ -145,6 +145,8 @@
 	"no_sessions": "No sessions found",
 	"go_home": "Go to the default folder",
 	"root_folder": "Root folder",
+	"tunnel_quick_off": "Cloudflare Tunnel is off: switch on",
+	"tunnel_quick_on": "Cloudflare Tunnel is on ({url}): switch off",
 	"save": "Save",
 	"doc_refresh": "Refresh the page",
 	"doc_refresh_setup": "Refresh settings",

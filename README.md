@@ -444,6 +444,7 @@ The phone app reaches your computer through the tunnel too: switch on **Phone ac
 host name in the app, then the code from **Show code**. A paired phone needs no passkey.
 
 Everything else that comes through the tunnel needs that passkey, with or without Cloudflare Access.
+Once it is set up, the cloud button at the top of the sidebar switches it off and on.
 Whoever has it can run commands on your computer. Glaring must be running; a server with
 `GLARING_PUBLIC_URL` does not need this.
 

@@ -49,6 +49,7 @@
 	import AskView from './AskView.svelte';
 	import DocView from './DocView.svelte';
 	import FolderView from './FolderView.svelte';
+	import TunnelToggle from './TunnelToggle.svelte';
 	import { folderViews } from './folder-views.js';
 	import AppWindow from '@lucide/svelte/icons/app-window';
 	import SubagentView from './SubagentView.svelte';
@@ -293,6 +294,7 @@
 					{#if con.notifyOn}<Bell class="size-4" />{:else}<BellOff class="size-4" />{/if}
 				</button>
 			{/if}
+			{#if !embedded && !settings.env.remote}<TunnelToggle class={tib} />{/if}
 			<button class="{tib} {sidePage === 'settings' ? tibOn : ''}" title={t.settings()} onclick={() => toggle('settings')} data-nav="settings"
 				><span class="relative"><Cog class="size-4" />{#if con.appOutdated || con.outdatedClis}<span class="absolute -top-0.5 -right-0.5 size-[7px] rounded-full bg-warn ring-2 ring-panel" title={con.appOutdated ? t.hearth_update_available({ version: con.appUpdate?.ready || con.appUpdate?.latest || '' }) : t.updates_available({ count: String(con.outdatedClis) })} data-updates-dot></span>{/if}</span></button
 			>

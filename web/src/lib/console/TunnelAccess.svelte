@@ -58,7 +58,8 @@
 
 	onMount(() => {
 		load();
-		const timer = setInterval(() => st?.on && load(), 3000);
+		// Also while off: the button in the sidebar switches it on.
+		const timer = setInterval(load, 3000);
 		return () => clearInterval(timer);
 	});
 </script>
