@@ -22,9 +22,18 @@ test('once connected, the sidebar shows what plays and sends commands', async ({
 	const box = page.locator('[data-spotify]');
 	await expect(box).toContainText('Test Song');
 	await box.getByRole('button', { name: 'Pause' }).click();
+	// The answer still says "playing", as Spotify does for a moment: the button has changed anyway.
+	await expect(box.getByRole('button', { name: 'Play' })).toBeVisible();
 	await box.getByRole('button', { name: 'Next track' }).click();
 	await expect.poll(() => sent).toEqual([{ op: 'pause' }, { op: 'next' }]);
 	await box.locator('[data-spotify-open]').click();
 	await expect(page.locator('[data-spotify-more]')).toContainText('Desk');
+	// The answer keeps the old volume, as Spotify does for a moment: the slider stays where it was put.
+	const volume = page.getByRole('slider', { name: 'Volume' });
+	await volume.fill('80');
+	await expect.poll(() => sent.at(-1)).toEqual({ op: 'volume', value: 80 });
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await page.waitForTimeout(300);
+	await expect(volume).toHaveValue('80');
 	await page.screenshot({ path: process.env.SPOTIFY_SHOT || 'test-results/spotify.png' });
 });

@@ -27,6 +27,7 @@
 	let now = $state(Date.now());
 	let loading = $state(false);
 	let open = $state(false);
+	let content = $state<HTMLElement | null>(null);
 	/** The CLI whose card is shown. */
 	let sel = $state('');
 	// The server asks the vendors no more often than it has to, however often the page asks it.
@@ -104,7 +105,7 @@
 			{/if}
 		</Popover.Trigger>
 		<Popover.Portal>
-			<Popover.Content class="{panel} relative z-50 w-[370px] max-w-[calc(100vw-16px)] outline-none" side="top" align="start" sideOffset={6} collisionPadding={8} data-limits>
+			<Popover.Content bind:ref={content} onOpenAutoFocus={(e) => (e.preventDefault(), content?.focus())} class="{panel} relative z-50 w-[370px] max-w-[calc(100vw-16px)] outline-none" side="top" align="start" sideOffset={6} collisionPadding={8} data-limits>
 				<div class="flex items-center gap-1.5 border-b border-line-2 px-3 py-2.5">
 					<span class="text-[13px] font-semibold">{t.usage()}</span>
 					<span class="mr-auto text-dim">· {t.limits_all()}</span>
