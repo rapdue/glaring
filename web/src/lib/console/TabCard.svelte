@@ -76,7 +76,7 @@
 		{/if}
 	</div>
 	{#if tab.ask}
-		<button class="flex-none rounded-full bg-link-bg px-1.5 py-px text-[10px] font-semibold text-link ring-1 ring-link-border mr-11" onclick={(e) => (e.stopPropagation(), con.openAsk(tab.id))} data-asks>{t.questions_count({ count: String(tab.ask.questions.length) })}</button>
+		<button class="flex-none rounded-full bg-link-bg px-1.5 py-px text-[10px] font-semibold text-link ring-1 ring-link-border mr-24" onclick={(e) => (e.stopPropagation(), con.openAsk(tab.id))} data-asks>{t.questions_count({ count: String(tab.ask.questions.length) })}</button>
 	{:else if tab.working}
 		<span class="spin"></span><span class="flex-none rounded-full bg-amber-500/15 px-1.5 py-px text-[10px] font-semibold text-warn-text tabular-nums" data-running
 			>{tab.runSec ? t.running_for({ time: fmtDur(tab.runSec) }) : t.running()}</span

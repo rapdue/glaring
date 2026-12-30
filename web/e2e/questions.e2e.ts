@@ -13,6 +13,13 @@ test('questions of an AI CLI are answered on their page', async ({ page, request
 	await typeInTerminal(page, ask);
 	await expect(page.locator('[data-asks]')).toHaveText('Questions: 2');
 
+	// The tab's hover buttons leave it free (with an AI CLI there is one more, 22 px).
+	await page.locator('[data-id] [data-title]').hover();
+	const pill = (await page.locator('[data-asks]').boundingBox())!;
+	const tools = (await page.locator('[data-id] [data-close]').locator('..').boundingBox())!;
+	const handOver = (await page.locator('[data-hand-over]').count()) ? 0 : 22;
+	expect(pill.x + pill.width).toBeLessThanOrEqual(tools.x - handOver);
+
 	// Still there after a reload.
 	await page.reload();
 	await page.locator('[data-asks]').click();
