@@ -49,6 +49,11 @@
 	const pod = $derived(con.podman[g.key.replace(/[\\/]+$/, '')]);
 	const renaming = $derived(con.renaming?.kind === 'grp' && con.renaming.id === g.key);
 	const gitOn = $derived(!!con.gitRepo && con.pk(con.gitRepo) === g.key);
+	// A port of this machine is enough as ":8445"; another host keeps its name.
+	function shortUrl(u: string) {
+		const m = /^(https?):\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::(\d+))?\/?$/.exec(u);
+		return m ? `:${m[2] || (m[1] === 'https' ? 443 : 80)}` : u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+	}
 	const ga = 'flex size-5 cursor-pointer items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
 	const gpi = 'flex size-4 flex-none cursor-pointer items-center justify-center rounded text-dim opacity-40 transition-all group-hover/path:opacity-100 hover:bg-hover-2 hover:text-foreground';
 </script>
@@ -113,7 +118,15 @@
 				data-gt>{con.grpNames[g.key] || g.name}</span
 			>
 		{/if}
-		{#if trees.length}<span class="flex flex-none items-center gap-0.5 rounded-full border border-line-2 bg-field/80 px-1.5 py-px font-mono text-[10px] text-dim tabular-nums" title={treesTitle} data-wt-badge><Split class="size-2.5" />{trees.length}</span>{/if}
+		{#if gi?.branch}
+			<button
+				class="flex flex-none cursor-pointer items-center gap-0.5 rounded-full border border-line-2 bg-field/80 px-1.5 py-px font-mono text-[10px] text-dim tabular-nums transition-colors hover:border-link hover:text-link"
+				title={trees.length ? treesTitle : t.worktree_new()}
+				aria-label={trees.length ? treesTitle : t.worktree_new()}
+				onclick={(e) => (e.stopPropagation(), menu.toggle({ type: 'wt-list', key: g.key, cwd: g.cwd, anchor: e.currentTarget }))}
+				data-wt-badge><Split class="size-2.5" />{trees.length || '+'}</button
+			>
+		{/if}
 		{#if g.page}<span class="max-w-[80px] flex-none truncate rounded-full border border-line-2 bg-field/80 px-1.5 py-px text-[10px] text-dim" title={t.on_page({ name: g.page })} data-on-page>{g.page}</span>{/if}
 		{#if work}<span class="spin" title={t.session_running()}></span>{/if}
 		<span class="flex-1"></span>
@@ -142,7 +155,7 @@
 	</div>
 	{#if gi?.branch}
 		<button
-			class="gsub group/git mx-1 flex w-[calc(100%-0.5rem)] cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-[11px] transition-colors {gitOn ? 'on bg-sel text-foreground' : 'text-dim hover:bg-hover hover:text-foreground'}"
+			class="gsub group/git mx-1 flex w-[calc(100%-0.5rem)] cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11px] transition-colors {gitOn ? 'on bg-sel text-foreground' : 'text-dim hover:bg-hover hover:text-foreground'}"
 			title={t.show_git()}
 			onclick={() => con.showGit(g.cwd)}
 			data-gv
@@ -152,23 +165,9 @@
 			{#if gi.ins || gi.del}<span class="ml-auto rounded-full bg-field px-1.5 py-px font-mono text-[10.5px] whitespace-nowrap tabular-nums"><span class="text-ok">+{gi.ins}</span> <span class="text-err">-{gi.del}</span></span>{/if}
 		</button>
 	{/if}
-	{#if pod}
-		<div class="flex items-center gap-1.5 {pod.urls?.length ? '' : 'border-b border-line/70'} px-2.5 pt-0.5 pb-1.5 text-[11px] {pod.running ? 'text-ok' : 'text-dim'}" title={pod.services.join('\n')}>
-			<span class="size-[7px] flex-none rounded-full {pod.running ? 'bg-ok shadow-[0_0_6px_rgba(63,185,80,0.45)]' : 'bg-dim-2'}"></span>
-			<span>{(pod.engines || []).join(' + ') || 'Podman'} {pod.running}/{pod.total} {pod.running ? t.pod_running() : t.pod_stopped()}</span>
-		</div>
-		{#if pod.urls?.length}
-			<div class="-mt-1 flex flex-wrap gap-x-2 gap-y-0.5 border-b border-line/70 px-2.5 pb-1.5 pl-[23px] font-mono text-[10.5px]" data-pod-urls>
-				{#each pod.urls.slice(0, 3) as u (u)}
-					<a class="max-w-full truncate text-link hover:underline" href={u} target="_blank" rel="noopener" title={u}>{u.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>
-				{/each}
-				{#if pod.urls.length > 3}<span class="text-dim" title={pod.urls.slice(3).join('\n')}>+{pod.urls.length - 3}</span>{/if}
-			</div>
-		{/if}
-	{/if}
 	{/if}
 	{#if !col && g.list.length}
-		<div class="flex flex-col gap-0.5 px-1.5 pt-1 pb-1.5">
+		<div class="flex flex-col gap-0.5 pt-1 pb-1.5 [&_[data-id]]:rounded-none [&_[data-id]]:pl-1.5">
 			{#each g.list as tab (tab.id)}<TabCard {tab} /><SubagentList {tab} />{/each}
 		</div>
 	{/if}
@@ -177,7 +176,25 @@
 			{#each g.kids as kid (kid.key)}<Worktree g={kid} />{/each}
 		</div>
 	{/if}
-	{#if !col}<DocList section={g.key} />{/if}
+	{#if !col}
+		<div class="[&_[data-doc-open]]:pl-2.5 [&_[data-doc-row]]:rounded-none [&_[data-docs]]:px-0"><DocList section={g.key} /></div>
+	{/if}
+	{#if !col && pod}
+		<div class="mx-2.5 flex items-start gap-1.5 border-t border-line-2/80 py-1.5 text-[11px]" data-pod>
+			<div class="flex flex-none items-center gap-1.5 {pod.running ? 'text-ok' : 'text-dim'}" title={pod.services.join('\n')}>
+				<span class="size-[7px] flex-none rounded-full {pod.running ? 'bg-ok shadow-[0_0_6px_rgba(63,185,80,0.45)]' : 'bg-dim-2'}"></span>
+				<span>{(pod.engines || []).join(' + ') || 'Podman'} {pod.running}/{pod.total}{pod.running ? '' : ` ${t.pod_stopped()}`}</span>
+			</div>
+			{#if pod.urls?.length}
+				<div class="ml-auto flex min-w-0 flex-wrap justify-end gap-x-2 gap-y-0.5 font-mono text-[10.5px]" data-pod-urls>
+					{#each pod.urls.slice(0, 3) as u (u)}
+						<a class="max-w-full truncate text-link hover:underline" href={u} target="_blank" rel="noopener" title={u}>{shortUrl(u)}</a>
+					{/each}
+					{#if pod.urls.length > 3}<span class="text-dim" title={pod.urls.slice(3).join('\n')}>+{pod.urls.length - 3}</span>{/if}
+				</div>
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -187,7 +204,6 @@
 	.grp.lab {
 		background: color-mix(in srgb, var(--lc) 7%, var(--card));
 		border-color: color-mix(in srgb, var(--lc) 35%, var(--color-line-2));
-		box-shadow: inset 3px 0 0 var(--lc);
 	}
 	.gh:hover {
 		background: var(--color-hover);

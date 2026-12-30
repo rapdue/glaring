@@ -12,7 +12,12 @@ test('a worktree is created, shown inside its section and removed from the menu'
 	const section = page.locator('.grp');
 	await expect(section.locator('[data-gv]')).toContainText('main');
 	const badge = section.locator('[data-wt-badge]');
-	await expect(badge).toHaveCount(0);
+	await expect(badge).toHaveText('+');
+	// Without a worktree the badge offers to make one.
+	await badge.click();
+	await page.locator('[data-wt-badge-new]').click();
+	await expect(page.locator('[data-wt-dialog="wt-new"]')).toBeVisible();
+	await page.keyboard.press('Escape');
 
 	await section.locator('.gh').click({ button: 'right' });
 	await page.screenshot({ path: 'test-results/worktree-menu.png' });
@@ -42,7 +47,7 @@ test('a worktree is created, shown inside its section and removed from the menu'
 	await page.locator('[data-wt-remove]').click();
 	await expect(tree).toHaveCount(0);
 	await expect.poll(() => fs.existsSync(folder)).toBe(false);
-	await expect(badge).toHaveCount(0);
+	await expect(badge).toHaveText('+');
 
 	// The branch stayed: open it again from the menu after adding the worktree outside of Glaring.
 	repo.git('worktree', 'add', '-q', folder, 'feature/x');
@@ -56,6 +61,11 @@ test('a worktree is created, shown inside its section and removed from the menu'
 	await page.screenshot({ path: 'test-results/worktree-badge-folded.png' });
 	await section.locator('.gh').click();
 	await page.screenshot({ path: 'test-results/worktree-badge.png' });
+	// The badge lists the worktrees.
+	await badge.click();
+	await expect(page.locator('[data-wt-item]')).toHaveText('feature/x');
+	await page.screenshot({ path: 'test-results/worktree-badge-menu.png' });
+	await page.keyboard.press('Escape');
 	await section.locator('.gh').click({ button: 'right' });
 	await page.locator('[data-wt-open-menu]').click();
 	await expect(page.locator('[data-wt-open]')).toHaveCount(2);

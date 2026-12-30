@@ -56,7 +56,6 @@
 	"running": "running",
 	"running_for": "running {time}",
 	"done": "done",
-	"pod_running": "running",
 	"pod_stopped": "stopped",
 	"drag_resize": "Drag to resize · double-click to reset",
 	"tty_active": "TTY active",

@@ -13,6 +13,8 @@ export type MenuState =
 	// The bots that can take over from a tab.
 	| { type: 'handover'; tab: string; anchor: HTMLElement }
 	| { type: 'color'; key: string; anchor: HTMLElement }
+	// The worktrees of a section, from its badge.
+	| { type: 'wt-list'; key: string; cwd: string; anchor: HTMLElement }
 	// Right click: opened at the pointer, so the anchor is just a point.
 	| { type: 'repo'; key: string; cwd: string; git: boolean; anchor: Point }
 	| { type: 'worktree'; key: string; cwd: string; anchor: Point }

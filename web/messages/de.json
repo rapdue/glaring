@@ -56,7 +56,6 @@
 	"running": "läuft",
 	"running_for": "läuft {time}",
 	"done": "fertig",
-	"pod_running": "läuft",
 	"pod_stopped": "gestoppt",
 	"drag_resize": "Ziehen: Breite ändern · Doppelklick: Standard",
 	"tty_active": "TTY aktiv",

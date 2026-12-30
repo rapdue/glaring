@@ -2,6 +2,8 @@
 	import { DropdownMenu, Popover } from 'bits-ui';
 	import Folder from '@lucide/svelte/icons/folder';
 	import Check from '@lucide/svelte/icons/check';
+	import Split from '@lucide/svelte/icons/git-fork';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { isAgent } from '#lib/agents.js';
 	import { get, post } from '#lib/api.js';
 	import { t } from '#lib/i18n.svelte.js';
@@ -13,7 +15,9 @@
 	import AgentIcon from './AgentIcon.svelte';
 
 	const m = $derived(menu.state);
-	const dropOpen = $derived(m?.type === 'new' || m?.type === 'sort' || m?.type === 'handover');
+	const dropOpen = $derived(m?.type === 'new' || m?.type === 'sort' || m?.type === 'handover' || m?.type === 'wt-list');
+	const trees = $derived(m?.type === 'wt-list' ? con.ginfo[m.key]?.trees ?? [] : []);
+	const shown = (dir: string) => con.secs.some((s) => con.pk(s) === con.pk(dir));
 	const target = $derived(m?.type === 'new' ? m.cwd || con.baseDir() : '');
 	const aiShells = $derived(con.shells.filter((s) => isAgent(s.id)));
 	const SORTS = $derived([
@@ -52,6 +56,15 @@
 		menu.close();
 		con.addTab(cwd, shell, { resume, yolo });
 	}
+	function openTree(dir: string) {
+		if (m?.type !== 'wt-list') return;
+		const key = m.key;
+		menu.close();
+		con.openWorktree(key, dir);
+	}
+	function newTree() {
+		if (m?.type === 'wt-list') menu.state = { type: 'wt-new', key: m.key, cwd: m.cwd };
+	}
 	function setColor(c: string) {
 		if (m?.type === 'color') con.setColor(m.key, c);
 		menu.close();
@@ -63,7 +76,7 @@
 
 <!-- Function bindings: with a plain `open` prop bits-ui keeps its own "closed" after picking an item,
      and the next clicks on + showed nothing. -->
-<DropdownMenu.Root bind:open={() => dropOpen, (o) => !o && menu.close()}>
+<DropdownMenu.Root bind:open={() => dropOpen, (o) => !o && dropOpen && menu.close()}>
 	<DropdownMenu.Portal>
 		<DropdownMenu.Content class={content} customAnchor={m && dropOpen ? m.anchor : null} side="bottom" align="start" sideOffset={4} collisionPadding={8} data-menu={m?.type}>
 			{#if m?.type === 'new'}
@@ -90,6 +103,18 @@
 						</DropdownMenu.Item>
 					{/each}
 				{/if}
+			{:else if m?.type === 'wt-list'}
+				{#if trees.length}
+					<div class={heading}>{t.worktrees_badge({ count: String(trees.length) })}</div>
+					{#each trees as w (w.path)}
+						<DropdownMenu.Item class={item} title={w.path} onSelect={() => openTree(w.path)} data-wt-item>
+							<Split class="size-3.5 flex-none text-link" /><span class="max-w-[320px] truncate">{w.branch || baseName(w.path)}</span>
+							{#if shown(w.path)}<Check class="ml-auto size-3.5 flex-none text-link" />{/if}
+						</DropdownMenu.Item>
+					{/each}
+					<DropdownMenu.Separator class="mx-1.5 my-1.5 h-px bg-line-2" />
+				{/if}
+				<DropdownMenu.Item class={item} onSelect={newTree} data-wt-badge-new><Plus class="size-3.5 flex-none text-link" />{t.worktree_new()}</DropdownMenu.Item>
 			{:else if m?.type === 'handover'}
 				<div class={heading}>{t.hand_over()}</div>
 				{#each bots || [] as b (b.id)}
