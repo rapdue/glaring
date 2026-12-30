@@ -21,5 +21,6 @@ test('a console opened while no terminal is shown gets the full width', async ({
 	await expect(page.locator('[data-empty]')).toBeVisible();
 	await page.locator('[data-newb]').click();
 	await page.locator('[data-menu="new"] [data-sh]').first().click();
-	expect(await ptyCols(page, 'second')).toBe(full);
+	// A column may be lost to rounding at some widths; without a size it would be 100.
+	expect(await ptyCols(page, 'second')).toBeGreaterThanOrEqual(full - 1);
 });

@@ -280,7 +280,7 @@
 
 <!-- Under a server's page nothing here takes the focus. -->
 <div class="flex h-full {dragging ? 'cursor-col-resize select-none' : ''}" inert={remote.open}>
-	<aside class="flex w-[270px] min-w-[190px] flex-none flex-col border-r border-line bg-panel" style:width={sideW || undefined} data-side>
+	<aside class="flex w-[400px] min-w-[190px] flex-none flex-col border-r border-line bg-panel" style:width={sideW || undefined} data-side>
 		<div class="flex flex-none items-center border-b border-line/80 px-2.5 pt-2.5 pb-2">
 			<button class="group mr-auto flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13.5px] font-semibold tracking-tight text-foreground transition-colors hover:bg-hover/80" title="Glaring" onclick={() => (logoOpen = true)}>
 				<img src="/favicon.svg" alt="" class="size-[18px] drop-shadow-[0_0_6px_rgba(245,178,31,0.35)] transition-transform group-hover:scale-105" />Glaring{#if settings.env.version}<span class="rounded bg-field px-1 py-px font-mono text-[10px] font-normal text-dim-2">v{settings.env.version}</span>{/if}

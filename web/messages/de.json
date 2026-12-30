@@ -225,7 +225,7 @@
 	"default_folder": "Standard-Ordner",
 	"default_folder_desc": "Für neue Consoles und Start im Ordnerbaum",
 	"sidebar_width": "Sidebar-Breite",
-	"sidebar_default": "Standard (270 px)",
+	"sidebar_default": "Standard (400 px)",
 	"sidebar_custom": "Eigene Breite: {width}",
 	"git": "Git",
 	"diff_view": "Diff-Ansicht",

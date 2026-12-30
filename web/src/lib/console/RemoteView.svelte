@@ -42,7 +42,7 @@
 {server.update.log}</pre>
 	{/if}
 	<footer class="flex flex-none items-center gap-2 border-t border-line bg-panel pr-2.5">
-		<div class="min-w-[190px] flex-none p-1.5" style:width={settings.get('consoleSideW') || '270px'}>
+		<div class="min-w-[190px] flex-none p-1.5" style:width={settings.get('consoleSideW') || '400px'}>
 			<MachineSwitcher {onmanage} />
 		</div>
 		{#if server}

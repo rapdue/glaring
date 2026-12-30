@@ -225,7 +225,7 @@
 	"default_folder": "Default folder",
 	"default_folder_desc": "For new consoles and where the folder tree opens",
 	"sidebar_width": "Sidebar width",
-	"sidebar_default": "Default (270 px)",
+	"sidebar_default": "Default (400 px)",
 	"sidebar_custom": "Custom width: {width}",
 	"git": "Git",
 	"diff_view": "Diff view",
