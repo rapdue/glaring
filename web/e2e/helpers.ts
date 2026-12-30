@@ -7,9 +7,9 @@ import type { APIRequestContext, Page } from '@playwright/test';
 /** A new empty folder for one test. */
 export const tempDir = (name: string) => fs.mkdtempSync(path.join(os.tmpdir(), `hearth-e2e-${name}-`));
 
-/** A git repo with one commit and one changed file. */
-export function demoRepo() {
-	const dir = tempDir('repo');
+/** A git repo with one commit and one changed file, in `parent` if a test lists what is beside it. */
+export function demoRepo(parent?: string) {
+	const dir = parent ? fs.mkdtempSync(path.join(parent, 'repo-')) : tempDir('repo');
 	const git = (...a: string[]) => execFileSync('git', a, { cwd: dir, stdio: 'pipe' });
 	git('init', '-q', '-b', 'main');
 	git('config', 'user.name', 'E2E');

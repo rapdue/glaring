@@ -47,7 +47,7 @@ test('/git?repo= opens the git view in the console', async ({ page }) => {
 });
 
 test('folders view: green only once a commit made elsewhere is committed and pushed', async ({ page }) => {
-	const { dir, git } = demoRepo();
+	const { dir, git } = demoRepo(tempDir('folders'));
 	const remote = tempDir('remote');
 	git('init', '-q', '--bare', remote);
 	git('remote', 'add', 'origin', remote);
@@ -68,7 +68,7 @@ test('folders view: green only once a commit made elsewhere is committed and pus
 });
 
 test('a repo clicked in the folders view opens the git view without adding a section', async ({ page }) => {
-	const { dir } = demoRepo();
+	const { dir } = demoRepo(tempDir('folders'));
 	await page.goto('/folders');
 	const input = page.locator('[data-page=folders] input');
 	await input.fill(path.dirname(dir));
