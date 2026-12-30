@@ -1,17 +1,188 @@
-<img src="docs/logo.svg" alt="" width="120" align="right">
+<h1 align="center"><img src="docs/logo.svg" alt="" width="64" valign="middle"> Glaring</h1>
 
-# Glaring
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-5e81ac?style=flat" alt="License: MIT">
+  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-81a1c1?style=flat" alt="Windows and Linux">
+</p>
 
-Run many terminals and AI coding CLIs side by side, grouped by project, with a git view next to them.
-Use it in the browser or as a desktop app.
+<p align="center">
+  Run many terminals and AI coding CLIs side by side, grouped by project, with git right next to them.<br>
+  Claude Code, Codex, GitHub Copilot, Antigravity and OpenCode, in the browser or as a desktop app.
+</p>
 
-![Glaring: terminals grouped by project, the new-console menu, the git view, the folders view and the file view](docs/hearth.gif)
+<h3 align="center"><a href="#install">Install</a> &nbsp;·&nbsp; <a href="#features">Features</a> &nbsp;·&nbsp; <a href="#remote-server">Remote server</a> &nbsp;·&nbsp; <a href="#security">Security</a></h3>
+
+<p align="center"><img src="docs/features/sidebar.gif" alt="A project section with its changes, worktree count, containers and saved pages, Spotify and plan usage below" width="900"></p>
 
 Glaring is for people who keep several AI agents and shells busy in several repositories at once.
 Every folder gets a section in the sidebar; every console in it keeps running when you close the
-browser tab, and comes back after a restart.
+browser tab, and comes back after a restart. A section shows at a glance what goes on in its project:
+changed lines, git worktrees, Podman or Docker containers with their web addresses, and the pages your
+agent built.
 
 ## Features
+
+<table>
+<tr>
+<td width="36%" valign="middle">
+
+### Consoles per project
+
+Shells and AI CLIs grouped by folder. Each tab says whether it is working, waiting for you or done.
+
+</td>
+<td width="64%"><a href="docs/features/terminals.gif"><img src="docs/features/terminals.gif" alt="Three projects with their terminals"></a></td>
+</tr>
+<tr>
+<td width="36%" valign="middle">
+
+### Git view
+
+Graph of all branches, staging, commit, push and pull, diffs side by side. Always one click from the tab.
+
+</td>
+<td width="64%"><a href="docs/features/git-view.gif"><img src="docs/features/git-view.gif" alt="The changes of a project with a side by side diff"></a></td>
+</tr>
+<tr>
+<td width="36%" valign="middle">
+
+### Worktrees
+
+Create a worktree from the section menu. It stays inside its repository, and an agent that moves into one takes its tab there.
+
+</td>
+<td width="64%"><a href="docs/features/worktrees.gif"><img src="docs/features/worktrees.gif" alt="A new worktree is created"></a></td>
+</tr>
+<tr>
+<td width="36%" valign="middle">
+
+### Bots
+
+A saved instruction for an AI CLI with its rights, started by hand, daily or when a review is asked for. It can hand over to the next bot.
+
+</td>
+<td width="64%"><a href="docs/features/bots.gif"><img src="docs/features/bots.gif" alt="A new bot is set up"></a></td>
+</tr>
+</table>
+
+### Your agent talks back
+
+<table>
+<tr>
+<td width="36%" valign="middle">
+
+### Questions on a page
+
+Say <em>ask me in Glaring</em>: the questions show as a page, each with a recommended answer, and the answers go back to the session.
+
+</td>
+<td width="64%"><a href="docs/features/questions.gif"><img src="docs/features/questions.gif" alt="Questions of an agent are answered"></a></td>
+</tr>
+<tr>
+<td width="36%" valign="middle">
+
+### Pages from the agent
+
+Say <em>show it in Glaring</em>: reports, tables and diagrams become pages that stay in their section. They have no network access.
+
+</td>
+<td width="64%"><a href="docs/features/pages.gif"><img src="docs/features/pages.gif" alt="A page built by an agent"></a></td>
+</tr>
+<tr>
+<td width="36%" valign="middle">
+
+### Plan limits
+
+How much of your Claude, Codex, Copilot and Antigravity plans is used, and when it resets.
+
+</td>
+<td width="64%"><a href="docs/features/usage.gif"><img src="docs/features/usage.gif" alt="The plan usage of each AI CLI"></a></td>
+</tr>
+<tr>
+<td width="36%" valign="middle">
+
+### Spotify
+
+So your agents can listen to music while they work. ;) They have not said thank you yet, so feel free to listen in.<br><br>Needs Premium and your own Spotify app.
+
+</td>
+<td width="64%"><a href="docs/features/spotify.gif"><img src="docs/features/spotify.gif" alt="Spotify controls in the sidebar"></a></td>
+</tr>
+</table>
+
+### Files and looks
+
+<table>
+<tr>
+<td width="36%" valign="middle">
+
+### Files
+
+Browse the files of a tab, edit them with syntax colours, open them in VS Code.
+
+</td>
+<td width="64%"><a href="docs/features/files.gif"><img src="docs/features/files.gif" alt="The file view with a preview"></a></td>
+</tr>
+<tr>
+<td width="36%" valign="middle">
+
+### Folders
+
+All your repositories at a glance: what is changed, what is not pushed, which containers run.
+
+</td>
+<td width="64%"><a href="docs/features/folders.gif"><img src="docs/features/folders.gif" alt="The folders view"></a></td>
+</tr>
+<tr>
+<td width="36%" valign="middle">
+
+### Themes
+
+Nord by default, plus six more for the UI and the terminals. English and German.
+
+</td>
+<td width="64%"><a href="docs/features/themes.gif"><img src="docs/features/themes.gif" alt="Switching themes"></a></td>
+</tr>
+</table>
+
+### Away from your desk
+
+<table>
+<tr>
+<td width="36%" valign="middle">
+
+### Cloudflare Tunnel and phone
+
+Reach your Glaring from another computer through a <a href="#cloudflare-tunnel">Cloudflare Tunnel</a> with a passkey login, or from the <a href="#phone-android">Android app</a>.
+
+</td>
+<td width="64%"><a href="docs/features/access.gif"><img src="docs/features/access.gif" alt="The access settings"></a></td>
+</tr>
+<tr>
+<td width="36%" valign="middle">
+
+### Linux machines over SSH
+
+Add a machine with your SSH key. Glaring installs itself there and you switch machines in the sidebar.
+
+</td>
+<td width="64%"><a href="docs/features/ssh.gif"><img src="docs/features/ssh.gif" alt="Adding a machine over SSH"></a></td>
+</tr>
+</table>
+
+Or run Glaring as a [remote server](#remote-server) on your own Linux machine, behind a passkey login.
+
+<sub>The animations are recorded from Glaring with demo projects and made-up usage and music data.</sub>
+
+### And also
+
+Subagents listed under their tab · sessions that survive restarts · history of old sessions ·
+desktop notifications · sections and pages with colors, one window per screen · running time and token
+analytics · folder views (your own web pages next to a tab) · clickable links · updates for the AI CLIs ·
+setup guide.
+
+<details>
+<summary><b>All features in detail</b></summary>
 
 - **Clickable links.** A URL a program prints opens in the browser, a local folder in the file
   manager and a local file in VS Code (at its line, as in `server.js:42`). On Windows an `.exe` or
@@ -103,6 +274,8 @@ browser tab, and comes back after a restart.
 - **One place for state.** Settings, sections and pages live in a small SQLite database that the
   browser and the desktop app share.
 - English and German UI. Windows and Linux (macOS untested).
+
+</details>
 
 ## Install
 
