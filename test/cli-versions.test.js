@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseVersion, compareVersions, checkVersions } = require('../cli-versions');
+const { parseVersion, compareVersions, checkVersions, agyRelease } = require('../cli-versions');
 
 test('parseVersion finds the version in typical --version output', () => {
   assert.strictEqual(parseVersion('2.1.353 (Claude Code)'), '2.1.353');
@@ -19,16 +19,22 @@ test('compareVersions compares numerically', () => {
 
 test('checkVersions reports installed CLIs, newest versions and updates', async () => {
   const installed = { claude: '2.1.353 (Claude Code)', opencode: 'opencode v2.2.6', agy: '1.6.1' };
-  const npm = { '@anthropic-ai/claude-code': '2.1.353', '@opencode/cli': '2.6.6' };
+  const npm = { '@anthropic-ai/claude-code': '2.1.353', '@opencode/cli': '2.6.6', [agyRelease()]: '1.6.5' };
   const rows = await checkVersions(['claude', 'opencode', 'agy', 'codex'], {
     run: async cmd => { if (!installed[cmd]) throw new Error('missing'); return installed[cmd]; },
     latest: async pkg => npm[pkg] || '',
   });
   assert.deepStrictEqual(rows, [
     { cmd: 'claude', version: '2.1.353', latest: '2.1.353', update: 'claude update', outdated: false },
-    { cmd: 'agy', version: '1.6.1', latest: '', update: 'agy update', outdated: false },
+    { cmd: 'agy', version: '1.6.1', latest: '1.6.5', update: 'agy update', outdated: true },
     { cmd: 'opencode', version: '2.2.6', latest: '2.6.6', update: 'opencode upgrade', outdated: true },
   ]);
+});
+
+test('agy has a release file per system', () => {
+  assert.ok(agyRelease('win32', 'x64').endsWith('/manifests/windows_amd64.json'));
+  assert.ok(agyRelease('linux', 'arm64', true).endsWith('/manifests/linux_arm64_musl.json'));
+  assert.strictEqual(agyRelease('freebsd', 'x64'), '');
 });
 
 test('checkVersions keeps a CLI when the npm lookup fails', async () => {

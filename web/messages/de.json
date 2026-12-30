@@ -321,6 +321,7 @@
 	"check_updates": "Nach Updates suchen",
 	"update_tab": "Update {name}",
 	"updates_available": "Updates für {count} AI CLIs in den Einstellungen",
+	"update_check": "Nach Update suchen",
 	"update_to": "Update auf {version}",
 	"installed_version": "Installiert: {version}",
 	"page_detach": "In eigenem Fenster öffnen",

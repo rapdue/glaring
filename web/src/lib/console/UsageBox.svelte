@@ -3,14 +3,13 @@
 	import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { get } from '#lib/api.js';
 	import { AGENT_IDS, AGENTS as AG, type Agent } from '#lib/agents.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import { settings } from '#lib/settings.svelte.js';
 	import { fmtAgo, fmtDur, fmtUntil } from '#lib/format.js';
 	import { con } from './store.svelte.js';
-	import AgentIcon from './AgentIcon.svelte';
+	import UsageIcon from './UsageIcon.svelte';
 
 	const AGENTS = AG as Record<string, Agent>;
 	// Bottom of the sidebar: one line with how much of its plan each logged-in AI CLI has used. A click
@@ -67,6 +66,7 @@
 	const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
 
 	const head = 'rounded-md p-1 text-dim transition-colors hover:bg-hover-2 hover:text-foreground';
+	const tile = 'flex size-5 flex-none items-center justify-center rounded-md bg-hover-2';
 	const panel = 'rounded-xl border border-line-2 bg-popover text-[12px] shadow-2xl shadow-black/60';
 
 	const items = $derived.by(() => {
@@ -81,16 +81,22 @@
 	<span class="block overflow-hidden rounded-full bg-line-2 {cls}"><span class="block h-full" style:width="{shown(pct)}%" style:background={color(pct)}></span></span>
 {/snippet}
 
-<div class="flex flex-none items-center gap-1 border-t border-line bg-panel-2/60 px-1.5 py-1.5" data-usage>
+<!-- Laid out as Orca's status bar: from the left, the logos plain, the refresh right after them.
+     In a narrow sidebar the words go first. -->
+<div class="@container flex flex-none items-center gap-2 border-t border-line bg-panel-2/60 px-2 py-1.5" data-usage>
 	<Popover.Root bind:open>
-		<Popover.Trigger class="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center justify-between gap-x-1.5 gap-y-1 rounded-md px-1 py-1 text-left text-[11px] whitespace-nowrap transition-colors hover:bg-hover-2 data-[state=open]:bg-hover-2" title="{t.usage()} · {left ? t.limits_left() : t.limits_used()}" data-usage-open>
+		<Popover.Trigger class="flex min-w-0 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-1.5 py-0.5 text-left text-[12px] whitespace-nowrap transition-colors hover:bg-hover-2 data-[state=open]:bg-hover-2" title="{t.usage()} · {left ? t.limits_left() : t.limits_used()}" data-usage-open>
 			{#if rows.length}
-				{#if left}<span class="text-dim">{t.limits_left()}</span>{/if}
+				<span class={['text-dim', !left && '@max-[320px]:hidden']}>{left ? t.limits_left() : t.limits_used()}</span>
 				{#each rows as u (u.k)}
 					{const w = $derived(top(limits[u.k]))}
-					<span class="flex items-center gap-0.5 tabular-nums" data-chip={u.k}>
-						<AgentIcon kind={u.k} size={12} />
-						{#if w}<span>{shown(w.pct)}<span class="text-[9.5px] text-dim">%</span></span><span class="text-[9.5px] text-dim">{short(w.id)}</span>{:else}<span class="text-dim">–</span>{/if}
+					<span class="flex items-center gap-[5px] tabular-nums" data-chip={u.k}>
+						<UsageIcon kind={u.k} />
+						{#if w}
+							<span class="text-foreground">{shown(w.pct)}<span class="text-[0.82em] opacity-70">%</span>{#if short(w.id)}<span class="text-dim @max-[260px]:hidden">{' ' + short(w.id)}</span>{/if}</span>
+						{:else}
+							<span class="text-dim">–</span>
+						{/if}
 					</span>
 				{/each}
 			{:else}
@@ -102,14 +108,13 @@
 				<div class="flex items-center gap-1.5 border-b border-line-2 px-3 py-2.5">
 					<span class="text-[13px] font-semibold">{t.usage()}</span>
 					<span class="mr-auto text-dim">· {t.limits_all()}</span>
-					<button class={head} title={t.limits_refresh()} onclick={() => load(true)}><RefreshCw class="size-3.5 {loading ? 'animate-spin' : ''}" /></button>
 				</div>
 				<div class="flex flex-col p-1">
 					{#each rows as u (u.k)}
 						{const l = $derived(limits[u.k])}
 						{const w = $derived(top(l))}
 						<button class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left {sel === u.k ? 'bg-hover-2' : ''}" onpointerenter={() => (sel = u.k)} onfocus={() => (sel = u.k)} onclick={() => (sel = u.k)} data-k={u.k}>
-							<AgentIcon kind={u.k} size={18} />
+							<span class={tile}><UsageIcon kind={u.k} /></span>
 							<span class="min-w-0 flex-1 truncate"><span class="font-semibold">{AGENTS[u.k].short}</span>{#if l?.plan}<span class="text-dim"> · {cap(l.plan)}</span>{/if}</span>
 							{#if w}
 								<span class="flex-none text-[11px] text-dim tabular-nums">{[until(w), w.scope, short(w.id)].filter(Boolean).join(' · ')}</span>
@@ -127,7 +132,6 @@
 				<div class="border-t border-line-2 px-3 py-2.5" role="group" onpointerenter={() => (sel = '')}>
 					<div class="mb-1.5 flex items-center text-[10.5px] font-semibold tracking-wider text-dim uppercase">
 						<span class="mr-auto">{t.running_today()}</span>
-						<button class={head} title={t.reset_today_tip()} onclick={() => con.resetAiTime()}><RotateCcw class="size-3" /></button>
 					</div>
 					<div class="grid grid-cols-2 gap-x-4 gap-y-1" data-aitime>
 						{#each items as it (it.k)}
@@ -145,10 +149,9 @@
 					{const l = $derived(limits[u.k])}
 					<div class="{panel} absolute bottom-0 left-full ml-2 w-[320px] p-3 max-[760px]:static max-[760px]:m-1 max-[760px]:w-auto" data-limit-card={u.k}>
 						<div class="flex items-center gap-2">
-							<AgentIcon kind={u.k} size={18} />
+							<UsageIcon kind={u.k} size={15} />
 							<span class="mr-auto text-[13px] font-semibold">{AGENTS[u.k].short}</span>
 							{#if l?.at}<span class="text-[11px] text-dim">{t.limits_updated({ time: fmtAgo(l.at, now) })}</span>{/if}
-							<button class={head} title={t.limits_refresh()} onclick={() => load(true)}><RefreshCw class="size-3 {loading ? 'animate-spin' : ''}" /></button>
 						</div>
 						{#if l?.windows.length}
 							<div class="mt-2 rounded-lg border border-line-2 p-2.5">
@@ -180,5 +183,5 @@
 			</Popover.Content>
 		</Popover.Portal>
 	</Popover.Root>
-	<button class="{head} flex-none" title={t.limits_refresh()} onclick={() => load(true)}><RefreshCw class="size-3.5 {loading ? 'animate-spin' : ''}" /></button>
+	<button class="{head} flex-none" title={t.limits_refresh()} data-usage-refresh onclick={() => load(true)}><RefreshCw class="size-3.5 {loading ? 'animate-spin' : ''}" /></button>
 </div>

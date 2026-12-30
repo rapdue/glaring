@@ -1,12 +1,22 @@
 // Versions of the AI CLIs: the installed one (`<cmd> --version`), the newest one (npm registry,
-// where the CLI is published there) and the command that updates it. The UI shows an update
+// where the CLI is published there, else the release file of its updater) and the command that
+// updates it. The UI shows an update
 // when the newest version is higher, and runs the command in a new tab on request.
 
-// cmd: program; pkg: npm package with the newest version ('' = unknown); update: command that
+// Antigravity is not on npm: its updater reads one file per system, {version, url, …}.
+const AGY_RELEASES = 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests';
+function agyRelease(platform = process.platform, arch = process.arch, musl = platform === 'linux' && !process.report?.getReport().header.glibcVersionRuntime) {
+  const cpu = { x64: 'amd64', arm64: 'arm64' }[arch];
+  const system = { win32: 'windows', darwin: 'darwin', linux: 'linux' }[platform];
+  return cpu && system ? `${AGY_RELEASES}/${system}_${cpu}${musl ? '_musl' : ''}.json` : '';
+}
+
+// cmd: program; pkg: npm package with the newest version ('' = unknown); release: in its place, the
+// address of a {version} file; update: command that
 // updates the CLI (its own updater where it has one, else npm).
 const CLI_VERSIONS = [
   { cmd: 'claude', pkg: '@anthropic-ai/claude-code', update: 'claude update' },
-  { cmd: 'agy', pkg: '', update: 'agy update' },
+  { cmd: 'agy', pkg: '', release: agyRelease, update: 'agy update' },
   { cmd: 'copilot', pkg: '@github/copilot', update: 'copilot update' },
   { cmd: 'codex', pkg: '@openai/codex', update: 'npm install -g @openai/codex@latest' },
   { cmd: 'opencode', pkg: '@opencode/cli', update: 'opencode upgrade' },
@@ -37,7 +47,7 @@ function compareVersions(a, b) {
 
 /**
  * Checks the given CLIs. run(cmd) → output of `<cmd> --version` (throws when missing);
- * latest(pkg) → newest version on npm ('' when unknown). Only installed CLIs are returned.
+ * latest(pkg or release address) → newest version ('' when unknown). Only installed CLIs are returned.
  */
 async function checkVersions(cmds, { run, latest }) {
   const defs = CLI_VERSIONS.filter(d => cmds.includes(d.cmd));
@@ -45,10 +55,11 @@ async function checkVersions(cmds, { run, latest }) {
     let version = '';
     try { version = parseVersion(await run(d.cmd)); } catch { return null; }
     let newest = '';
-    if (d.pkg) try { newest = parseVersion(await latest(d.pkg)); } catch {}
+    const source = d.pkg || d.release?.();
+    if (source) try { newest = parseVersion(await latest(source)); } catch {}
     return { cmd: d.cmd, version, latest: newest, update: d.update, outdated: !!(version && newest && compareVersions(version, newest) < 0) };
   }));
   return rows.filter(Boolean);
 }
 
-module.exports = { CLI_VERSIONS, parseVersion, compareVersions, checkVersions };
+module.exports = { CLI_VERSIONS, agyRelease, parseVersion, compareVersions, checkVersions };

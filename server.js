@@ -551,8 +551,9 @@ const api = {
     const cmds = (await Promise.all(CLI_VERSIONS.map(async d => (await hasCmd(d.cmd)) ? d.cmd : ''))).filter(Boolean);
     const run = cmd => new Promise((res, rej) => execFile(WIN ? `${cmd} --version` : cmd, WIN ? [] : ['--version'], { timeout: 15000, shell: WIN, windowsHide: true, env: { ...process.env, NO_COLOR: '1' } },
       (err, out, errOut) => err && !out ? rej(err) : res(out || errOut)));
-    const latest = async pkg => {
-      const r = await fetch(`https://registry.npmjs.org/${pkg.replace('/', '%2F')}/latest`, { signal: AbortSignal.timeout(8000) });
+    const latest = async source => {
+      const url = source.startsWith('https:') ? source : `https://registry.npmjs.org/${source.replace('/', '%2F')}/latest`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
       return r.ok ? (await r.json()).version : '';
     };
     const val = { clis: await checkVersions(cmds, { run, latest }), checkedAt: Date.now() };
