@@ -20,6 +20,7 @@
 	import { guide } from './guide.svelte.js';
 	import { embedded } from './remote.svelte.js';
 	import FolderViews from './FolderViews.svelte';
+	import SpotifySettings from './SpotifySettings.svelte';
 	import PhoneAccess from './PhoneAccess.svelte';
 	import TunnelAccess from './TunnelAccess.svelte';
 	import LinkedServer from './LinkedServer.svelte';
@@ -228,6 +229,8 @@
 					</section>
 
 					<FolderViews />
+
+					<SpotifySettings />
 
 					<section>
 						<div class={head}>{t.git()}</div>

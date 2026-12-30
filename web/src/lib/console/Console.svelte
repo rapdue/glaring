@@ -38,6 +38,7 @@
 	import SetupGuide from './SetupGuide.svelte';
 	import { guide } from './guide.svelte.js';
 	import UsageBox from './UsageBox.svelte';
+	import SpotifyBox from './SpotifyBox.svelte';
 	import HistoryPage from './HistoryPage.svelte';
 	import BotsPage from './BotsPage.svelte';
 	import FoldersPage from './FoldersPage.svelte';
@@ -348,6 +349,7 @@
 			{/if}
 			<Sections {groups} bind:query />
 		{/if}
+		<SpotifyBox />
 		<UsageBox />
 		{#if machines}
 			<div class="flex-none border-t border-line p-1.5"><MachineSwitcher onmanage={manageMachines} /></div>

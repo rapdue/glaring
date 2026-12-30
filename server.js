@@ -19,6 +19,7 @@ const { createHandover } = require('./handover');
 const { createTriggers } = require('./triggers');
 const { createSubagents } = require('./subagents');
 const { createLimits } = require('./limits');
+const { createSpotify } = require('./spotify');
 const zlib = require('zlib');
 const { createMirror } = require('./screen-text');
 const { createMobile } = require('./mobile');
@@ -628,6 +629,9 @@ const api = {
   },
   // Used share of each AI CLI's plan (limits.js).
   async limits(q) { return planLimits.read(q.fresh === '1'); },
+  // Spotify in the sidebar (spotify.js).
+  async spotify(q, g, req) { return spotify.status(spotifyRedirect(req)); },
+  async spotifyact(p, g, req) { return spotify.act(p, spotifyRedirect(req)); },
   async podman() {
     if (podCache.at > Date.now() - 3000) return podCache.val;
     return (podCache = { at: Date.now(), val: await listContainers() }).val;
@@ -935,6 +939,12 @@ const handler = async (req, res, g = MAIN) => {
   // The phone's paths have their own login, the pairing (mobile.js).
   // Also through the tunnel (g is not MAIN there).
   if (gate && (url.pathname === '/m' || url.pathname.startsWith('/m/'))) return mobile.handle(req, res, { tunnel: g !== MAIN }).catch(() => res.destroy());
+  // Comes from Spotify, without a login of Glaring's: only the state of a login started here is taken.
+  if (url.pathname === '/spotify/callback') {
+    const text = await spotify.callback(url.searchParams).then(() => 'Spotify is connected. You can close this page.', e => e.message);
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(text);
+  }
   if (gate && gate.handle(req, res, url)) return;
   if (url.pathname === '/api/agentstate') return agentState(req, res, url);
   if (url.pathname === '/api/mcp') return hasHookToken(req) ? mcp(req, res) : send(res, 403, { error: 'forbidden' });
@@ -961,7 +971,7 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact' || name === 'botsave' || name === 'botdelete' || name === 'skillsave' || name === 'skilldelete' || name === 'botstart';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact' || name === 'botsave' || name === 'botdelete' || name === 'skillsave' || name === 'skilldelete' || name === 'botstart' || name === 'spotifyact';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);
@@ -970,7 +980,7 @@ const handler = async (req, res, g = MAIN) => {
         let body = ''; for await (const ch of req) body += ch;
         params = JSON.parse(body || '{}');
       }
-      send(res, 200, await fn(params, g));
+      send(res, 200, await fn(params, g, req));
     }
     catch (e) { send(res, 500, { error: e.message }); }
   } else if (WEB_ROUTES.includes(url.pathname)) {
@@ -996,6 +1006,9 @@ function readOpenCode(fn) {
 let podCache = { at: 0, val: { ok: false, byDir: {} } };
 let usageCache = { at: 0, val: { ok: false } };
 const planLimits = createLimits();
+const spotify = createSpotify({ file: path.join(dataDir(), 'spotify.json') });
+// Where Spotify sends the browser back to; it takes http only for 127.0.0.1.
+const spotifyRedirect = req => `${auth ? auth.origin : `http://127.0.0.1:${req.socket.localPort}`}/spotify/callback`;
 let cliVersionCache = { at: 0, val: null };
 let anaCache = { at: 0, val: { ok: false } };
 let sessCache = { at: 0, val: { ok: false, sessions: [] } };
@@ -1191,7 +1204,8 @@ function listen(srv, port, host, gated, context = MAIN) {
 }
 const server = http.createServer((req, res) => {
   // The hooks and the MCP client have no cookie: they are checked by their own token.
-  if (!hasToken(req) && !(hasHookToken(req) && (req.url === '/api/mcp' || req.url.startsWith('/api/agentstate?')))) return send(res, 403, { error: 'Glaring: no access' });
+  // The browser Spotify sends back has no cookie either (spotify.js checks its state).
+  if (!hasToken(req) && !req.url.startsWith('/spotify/callback?') && !(hasHookToken(req) && (req.url === '/api/mcp' || req.url.startsWith('/api/agentstate?')))) return send(res, 403, { error: 'Glaring: no access' });
   return handler(req, res);
 });
 
