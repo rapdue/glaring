@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 import { demoRepo, saveSettings } from './helpers';
 
 test('the header buttons open files and changes, again goes back to the terminal', async ({ page, request }) => {
@@ -17,6 +19,14 @@ test('the header buttons open files and changes, again goes back to the terminal
 	await page.locator('[data-show-files]').click();
 	await expect(page.locator('[data-filesview] [data-fe="README.md"]')).toBeVisible();
 	await page.screenshot({ path: 'test-results/view-files.png' });
+
+	// More than one part (8 MB each); the second time next to the first.
+	const file = { name: 'big.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(9 * 1024 * 1024, 7) };
+	await page.locator('[data-upload-input]').setInputFiles(file);
+	await expect(page.locator('[data-filesview] [data-fe="big.bin"]')).toBeVisible();
+	await page.locator('[data-upload-input]').setInputFiles(file);
+	await expect(page.locator('[data-filesview] [data-fe="big (2).bin"]')).toBeVisible();
+	expect(fs.statSync(path.join(dir, 'big.bin')).size).toBe(file.buffer.length);
 
 	await page.locator('[data-show-changes]').click();
 	await expect(page.locator('[data-gitview] [data-file="README.md"]')).toBeVisible();

@@ -32,6 +32,7 @@ const { createGate } = require('./server-auth');
 const EXTRA_HOSTS = parseHosts(process.env.GLARING_HOSTS);
 const { listContainers } = require('./containers');
 const { prepareClone } = require('./clone');
+const { upload } = require('./upload');
 const { nativePath, claudeDirToPath } = require('./paths');
 const WIN = process.platform === 'win32';
 // The desktop app may have been started with an old PATH (tools installed since login): see win-path.js.
@@ -979,6 +980,13 @@ const handler = async (req, res, g = MAIN) => {
     ch.on('error', e => { res.write('\n[error: ' + e.message + ']\n'); res.end(); });
     ch.on('close', code => { if (code) res.write(`\n[exit ${code}]\n`); res.end(); });
     req.on('close', () => { if (!ch.killed) ch.kill(); });
+    return;
+  }
+  // A part of an uploaded file: the body is the file, not JSON.
+  if (url.pathname === '/api/upload') {
+    if (req.method !== 'POST' || req.headers['x-gv'] !== '1') return send(res, 403, { error: 'forbidden' });
+    try { send(res, 200, await upload(Object.fromEntries(url.searchParams), req)); }
+    catch (e) { send(res, 500, { error: e.message }); }
     return;
   }
   if (url.pathname.startsWith('/api/')) {

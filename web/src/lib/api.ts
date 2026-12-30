@@ -31,6 +31,25 @@ export async function get<T = unknown>(name: string, params?: Params): Promise<T
 	return parse<T>(await fetch('/api/' + name + query(params)));
 }
 
+/** A file into a folder of the computer, in parts small enough for any proxy in front. */
+export async function upload(dir: string, file: File, onprogress: (sent: number) => void) {
+	const PART = 8 * 1024 * 1024;
+	const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+	let offset = 0;
+	do {
+		const part = file.slice(offset, offset + PART);
+		const last = offset + part.size >= file.size;
+		const r = await fetch('/api/upload' + query({ dir, name: file.name, id, offset: String(offset), last }), {
+			method: 'POST',
+			headers: { 'x-gv': '1' },
+			body: part
+		});
+		await parse(r);
+		offset += part.size;
+		onprogress(offset);
+	} while (offset < file.size);
+}
+
 export async function post<T = unknown>(name: string, body: object = {}, opts: { keepalive?: boolean } = {}): Promise<T> {
 	const r = await fetch('/api/' + name, {
 		method: 'POST',

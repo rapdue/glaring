@@ -1,10 +1,11 @@
 <script lang="ts">
 	import Folder from '@lucide/svelte/icons/folder';
-	import File from '@lucide/svelte/icons/file';
+	import FileIcon from '@lucide/svelte/icons/file';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import X from '@lucide/svelte/icons/x';
+	import Upload from '@lucide/svelte/icons/upload';
 	import FolderOpen from '@lucide/svelte/icons/folder-symlink';
-	import { get } from '#lib/api.js';
+	import { get, upload } from '#lib/api.js';
 	import { t } from '#lib/i18n.svelte.js';
 	import { fmtSize, fmtTime } from '#lib/format.js';
 	import { openInEditor, revealPath } from './actions.js';
@@ -51,6 +52,32 @@
 		}
 	}
 
+	// Uploads go into the folder shown when they start, one after the other.
+	let busy = $state('');
+	let upErr = $state('');
+	let over = $state(false);
+	let picker = $state<HTMLInputElement>();
+
+	async function send(files: File[]) {
+		const into = list?.path;
+		if (!into || busy || !files.length) return;
+		upErr = '';
+		try {
+			for (const f of files) {
+				const progress = (sent: number) => (busy = t.uploading({ name: f.name, percent: f.size ? Math.floor((sent / f.size) * 100) : 100 }));
+				progress(0);
+				await upload(into, f, progress);
+			}
+		} catch (e) {
+			upErr = t.upload_failed({ error: e instanceof Error ? e.message : String(e) });
+		}
+		busy = '';
+		// The list is read again in place: an open file stays open.
+		if (list?.path === into) list = await get<Listing>('dirlist', { path: into }).catch(() => list);
+	}
+
+	const dragsFiles = (e: DragEvent) => !!e.dataTransfer?.types?.includes('Files');
+
 	const crumbs = $derived.by(() => {
 		if (!list) return [];
 		const win = sep === '\\';
@@ -71,7 +98,19 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="flex h-full min-h-0 flex-col bg-background" data-filesview>
+<div
+	class="flex h-full min-h-0 flex-col bg-background {over ? 'outline-2 -outline-offset-2 outline-blue' : ''}"
+	role="presentation"
+	ondragover={(e) => dragsFiles(e) && (e.preventDefault(), (over = true))}
+	ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (over = false)}
+	ondrop={(e) => {
+		over = false;
+		if (!dragsFiles(e)) return;
+		e.preventDefault();
+		send([...e.dataTransfer!.files]);
+	}}
+	data-filesview
+>
 	<div class="flex flex-none items-center gap-1.5 border-b border-line bg-panel px-3 py-2">
 		<button class="flex size-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground disabled:opacity-40" title={t.parent_folder()} disabled={!list?.parent} onclick={() => list?.parent && load(list.parent)}><ArrowUp class="size-4" /></button>
 		<div class="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden font-mono text-xs whitespace-nowrap" data-crumbs>
@@ -80,10 +119,25 @@
 				<button class="rounded-md px-1.5 py-0.5 transition-colors {i === crumbs.length - 1 ? 'font-medium text-foreground' : 'text-dim hover:bg-hover-2 hover:text-link'}" onclick={() => load(c.path)}>{c.label}</button>
 			{/each}
 		</div>
+		<input
+			type="file"
+			multiple
+			class="hidden"
+			bind:this={picker}
+			onchange={(e) => {
+				send([...(e.currentTarget.files || [])]);
+				e.currentTarget.value = '';
+			}}
+			data-upload-input
+		/>
+		<button class="flex size-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground disabled:opacity-40" title={t.upload_files()} disabled={!list || !!busy} onclick={() => picker?.click()} data-upload><Upload class="size-4" /></button>
 		<button class="rounded-md border border-link-border bg-link-bg px-2.5 py-1 text-xs font-medium text-link transition-colors hover:border-blue hover:bg-blue hover:text-white" title={t.open_folder_in_vscode()} onclick={() => openInEditor(list?.path || dir)} data-vsc-dir>↗ VS Code</button>
 		<button class="flex size-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground" title={t.open_in_explorer()} data-desktop onclick={() => revealPath(list?.path || dir)}><FolderOpen class="size-4" /></button>
 		<button class="flex size-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-hover-2 hover:text-foreground" title={t.close_esc()} onclick={onclose} data-close-files><X class="size-4" /></button>
 	</div>
+	{#if busy || upErr}
+		<div class="flex-none truncate border-b border-line bg-panel px-3.5 py-1.5 text-xs {upErr && !busy ? 'text-err' : 'text-dim'}" data-upload-status>{busy || upErr}</div>
+	{/if}
 	<div class="flex min-h-0 flex-1">
 		<div class="w-[45%] max-w-[520px] min-w-[260px] space-y-0.5 overflow-y-auto border-r border-line py-1.5" data-entries>
 			{#if err}
@@ -99,7 +153,7 @@
 						data-fe={e.name}
 						data-dir={e.dir || undefined}
 					>
-						{#if e.dir}<Folder class="size-3.5 flex-none fill-[#fbbf24]/80 text-[#fbbf24]" />{:else}<File class="size-3.5 flex-none text-dim" />{/if}
+						{#if e.dir}<Folder class="size-3.5 flex-none fill-[#fbbf24]/80 text-[#fbbf24]" />{:else}<FileIcon class="size-3.5 flex-none text-dim" />{/if}
 						<span class="min-w-0 flex-1 truncate {e.dir ? 'font-medium text-foreground' : 'text-foreground/85'}">{e.name}</span>
 						{#if drafts.has(join(list!.path, e.name))}<span class="size-1.5 flex-none rounded-full bg-warn" title={t.editor_unsaved()} data-unsaved></span>{/if}
 						<span class="w-16 flex-none text-right font-mono text-[11px] text-dim tabular-nums">{e.dir ? '' : fmtSize(e.size)}</span>

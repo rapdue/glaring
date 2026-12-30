@@ -270,7 +270,8 @@ setup guide.
   Podman or Docker containers, with links to their web addresses.
 - **File view.** All files of a section; a text file opens in an editor with syntax colours.
   Ctrl+S saves, and a file an agent changed meanwhile is not overwritten without asking. Files and
-  folders also open in VS Code or the file manager.
+  folders also open in VS Code or the file manager. Upload files from the computer you are sitting at
+  with the button or by dropping them on the view.
 - **Remote server.** Run it on your own Linux server, behind a passkey login.
 - **Setup guide.** A new installation walks you through language and theme, the AI CLIs to install,
   status hooks and notifications, and the default folder, with the recommended choices marked. Every
