@@ -1,8 +1,9 @@
 // Glaring's MCP server for the AI CLIs, over HTTP. ask_user: the questions show on a page of the tab
 // that asked, and the call returns once the user has answered them there. show_page: an HTML page of
-// the agent's own is saved with the tab's section and shown; the call returns at once. list_agents,
+// the agent's own is saved with the tab's section and shown; the call returns at once. read_page: the
+// pages saved there, to change one. list_agents,
 // plan_handoff, handoff: a bot takes over the task (handover.js).
-const { embedImages } = require('./page-images');
+const { embedImages, shortenImages, restoreImages } = require('./page-images');
 
 const MAX_QUESTIONS = 20;
 const KEEPALIVE = 25000; // a call without progress is given up after a few minutes
@@ -38,7 +39,7 @@ const PAGE_TOOL = {
     + 'The page must be one self-contained document with inline CSS and JavaScript, and set its own background and text colour: it has no network access, and only data: images and fonts load. '
     + 'To show a picture file of this machine (e.g. a screenshot), write <img src="ABSOLUTE PATH">: Glaring puts it into the page (PNG, JPEG, GIF, WebP, up to 5 MB each and 50 MB together). '
     + 'A button may offer a follow-up with parent.postMessage({glaring: "reply", text: "..."}, "*"): the text is put into the user\'s input line, and the user decides whether to send it. '
-    + 'The page is kept with the project until the user deletes it. A page with the same title replaces the earlier one; use a new title for a new page. The call returns at once.',
+    + 'The page is kept with the project until the user deletes it. A page with the same title replaces the earlier one; use a new title for a new page. To change a page you do not have any more, get it with read_page first. The call returns at once.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -48,6 +49,25 @@ const PAGE_TOOL = {
     required: ['title', 'html'],
   },
 };
+
+const READ_TOOL = {
+  name: 'read_page',
+  description: 'Read an HTML page saved in Glaring for this project (shown with show_page, also by an earlier session): without a title the list of the pages, with a title its HTML. '
+    + 'To change a page, read it, edit the HTML and show it with the same title. Pictures read as "glaring-image:…": leave these as they are and show_page puts the pictures back.',
+  inputSchema: {
+    type: 'object',
+    properties: { title: { type: 'string', description: 'Title of the page, as the list gives it' } },
+  },
+};
+
+/** What read_page answers. Throws when there is no such page. */
+function readPage(saved, title) {
+  const wanted = typeof title === 'string' ? title.trim() : '';
+  if (!wanted) return saved.length ? saved.map(p => p.title).join('\n') : 'No pages are saved for this project.';
+  const page = saved.find(p => p.title === wanted);
+  if (!page) throw new Error(`No page "${wanted}". ` + (saved.length ? 'Saved pages:\n' + saved.map(p => p.title).join('\n') : 'No pages are saved for this project.'));
+  return shortenImages(page.html());
+}
 
 /** The page of a call, or null when there is nothing to show or it is too large. */
 function cleanPage(args) {
@@ -102,8 +122,9 @@ function resultText(questions, result) {
 /**
  * ask(tab, questions): {done: Promise<result>, cancel()}, or null when the tab does not exist.
  * show(tab, {title, html}): saves and shows it; false when the tab does not exist.
+ * pages(tab): the saved pages of the tab's folder as [{title, html()}], or null without a tab.
  */
-function createMcp({ ask, show, handover = null, version = '' }) {
+function createMcp({ ask, show, pages, handover = null, version = '' }) {
   const running = new Map(); // tab + request id -> cancel
 
   return async function mcp(req, res) {
@@ -126,15 +147,24 @@ function createMcp({ ask, show, handover = null, version = '' }) {
 
     if (method === 'initialize') return result({ protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'glaring', version } });
     if (method === 'ping') return result({});
-    if (method === 'tools/list') return result({ tools: [TOOL, PAGE_TOOL, ...(handover ? HANDOVER_TOOLS : [])] });
+    if (method === 'tools/list') return result({ tools: [TOOL, PAGE_TOOL, READ_TOOL, ...(handover ? HANDOVER_TOOLS : [])] });
     if (method !== 'tools/call') return error(-32601, 'Method not found');
     const fail = message => result({ content: [{ type: 'text', text: message }], isError: true });
     if (params.name === PAGE_TOOL.name) {
       const page = cleanPage(params.arguments);
       if (!page) return fail(`title and html are needed, html of at most ${MAX_PAGE} characters.`);
-      try { page.html = embedImages(page.html); } catch (e) { return fail(e.message); }
+      try {
+        page.html = embedImages(page.html);
+        if (page.html.includes('glaring-image:')) page.html = restoreImages(page.html, (pages(tab) || []).map(p => p.html()));
+      } catch (e) { return fail(e.message); }
       if (!show(tab, page)) return fail('This session has no Glaring tab: answer in the terminal.');
       return result({ content: [{ type: 'text', text: 'The page is shown in Glaring.' }] });
+    }
+    if (params.name === READ_TOOL.name) {
+      const saved = pages(tab);
+      if (!saved) return fail('This session has no Glaring tab.');
+      try { return result({ content: [{ type: 'text', text: readPage(saved, params.arguments?.title) }] }); }
+      catch (e) { return fail(e.message); }
     }
     if (handover && HANDOVER_TOOLS.some(t => t.name === params.name)) {
       const a = params.arguments || {};

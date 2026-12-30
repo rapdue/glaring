@@ -1062,12 +1062,23 @@ process.on('exit', () => tunnel.stop());
 // Windows notice through the settings they read every few seconds that the pages changed.
 const docsChanged = () => getStore().saveSettings({ set: { docsRev: String(Date.now()) } });
 // A page belongs to the section of the tab that showed it: its folder, as the windows saved it.
-function showPage(id, { title, html }) {
+function pageDir(id) {
   const session = ptySessions.peek(id);
-  if (!session) return false;
+  if (!session) return null;
   let tab;
   try { tab = JSON.parse(getStore().getSettings().settings['consoleTabs@' + SERVER_ID] || '[]').find(t => t.id === id); } catch {}
-  const doc = getStore().putDoc({ dir: tab?.moved || tab?.cwd || session.dir, title, html });
+  return tab?.moved || tab?.cwd || session.dir;
+}
+// read_page: the pages of that folder.
+function savedPages(id) {
+  const dir = pageDir(id);
+  if (!dir) return null;
+  return getStore().docs().filter(d => d.dir === dir).map(d => ({ title: d.title, html: () => getStore().doc(d.id)?.html || '' }));
+}
+function showPage(id, { title, html }) {
+  const dir = pageDir(id);
+  if (!dir) return false;
+  const doc = getStore().putDoc({ dir, title, html });
   docsChanged();
   return ptySessions.show(id, doc);
 }
@@ -1087,7 +1098,7 @@ function openRun(run) {
 }
 const handover = createHandover({ bots, sessions: ptySessions, open: openRun });
 const triggers = createTriggers({ bots, store: getStore, serverId: () => SERVER_ID, open: openRun });
-const mcp = createMcp({ ask: ptySessions.ask, show: showPage, handover, version: VERSION });
+const mcp = createMcp({ ask: ptySessions.ask, show: showPage, pages: savedPages, handover, version: VERSION });
 function writeMcpConfig() {
   const write = (name, config) => {
     const file = path.join(dataDir(), name);

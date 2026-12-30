@@ -2,6 +2,7 @@
 // data: URL, as the page can load nothing itself. Only pictures, told by their first bytes, not by
 // their name: no other file gets into a page this way. No network shares: opening one sends the
 // Windows login to whoever serves it.
+const crypto = require('crypto');
 const fs = require('fs');
 const { fileURLToPath } = require('url');
 
@@ -42,4 +43,25 @@ function embedImages(html) {
   });
 }
 
-module.exports = { embedImages };
+// The pictures inside a page, and the short name each has when the page is read back (read_page).
+const DATA = /data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]{200,}/g;
+const SHORT = /glaring-image:[0-9a-f]{16}/g;
+const shortName = url => 'glaring-image:' + crypto.createHash('sha256').update(url).digest('hex').slice(0, 16);
+
+/** The page's HTML with a short name in place of each picture: as data: URLs they are too long to read. */
+const shortenImages = html => html.replace(DATA, shortName);
+
+/** The short names back as the pictures of these pages. Throws for one none of them has. */
+function restoreImages(html, pages) {
+  if (!html.match(SHORT)) return html;
+  const known = new Map(pages.flatMap(page => page.match(DATA) || []).map(url => [shortName(url), url]));
+  let all = 0;
+  return html.replace(SHORT, name => {
+    const url = known.get(name);
+    if (!url) throw new Error(`Picture ${name}: no saved page has it. Write the file's path instead.`);
+    if ((all += url.length * 3 / 4) > MAX_ALL) throw new Error(`The pictures of the page are larger than ${MAX_ALL / 1e6} MB together.`);
+    return url;
+  });
+}
+
+module.exports = { embedImages, shortenImages, restoreImages };

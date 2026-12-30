@@ -24,7 +24,7 @@ const resumeArgs = (resume, resumeFlag, continueFlag) =>
 // configuration is not touched, and its tools need no permission prompt. mcp: what server.js has set up
 // ({ claude: file, copilot: file, codex: url, opencode: true }); each CLI gets its arguments from that.
 // The tools are arguments of their own: PowerShell would read a comma as a list.
-const GLARING_TOOLS = ['ask_user', 'show_page', 'list_agents', 'plan_handoff', 'handoff'].map(t => 'mcp__glaring__' + t);
+const GLARING_TOOLS = ['ask_user', 'show_page', 'read_page', 'list_agents', 'plan_handoff', 'handoff'].map(t => 'mcp__glaring__' + t);
 const claudeMcp = ({ claude }) => (claude ? ['--mcp-config', claude, '--allowedTools', ...GLARING_TOOLS] : []);
 const copilotMcp = ({ copilot }) => (copilot ? ['--additional-mcp-config', '@' + copilot, '--allow-tool=glaring'] : []);
 // Codex has no file for one run: settings, the token and the tab by the names of their variables.

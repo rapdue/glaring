@@ -13,11 +13,13 @@ const { createFakePty, createListener } = require('./fake-pty');
 async function setup(t) {
   const pty = createFakePty();
   const sessions = createPtySessions({ spawn: pty.spawn, exists: () => true, homedir: () => '/home' });
-  const listener = createListener(), shown = [];
+  const listener = createListener(), shown = [], saved = new Map();
+  const pages = tab => (tab === 't1' ? [...saved].map(([title, html]) => ({ title, html: () => html })) : null);
+  const show = (tab, page) => sessions.show(tab, saved.set(page.title, page.html).size);
   let onShown = () => {};
   listener.questions = q => { shown.push(q); onShown(); };
   const handle = sessions.attach({ id: 't1', cwd: '/work', shell: 'pwsh', cols: 100, rows: 30 }, listener);
-  const server = http.createServer(createMcp({ ask: sessions.ask, show: sessions.show }));
+  const server = http.createServer(createMcp({ ask: sessions.ask, show, pages }));
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const rpc = (method, params, { id = 1, tab = 't1', signal } = {}) => fetch(`http://127.0.0.1:${server.address().port}/`, {
@@ -26,7 +28,7 @@ async function setup(t) {
   const ask = (questions, o) => rpc('tools/call', { name: 'ask_user', arguments: { questions } }, o);
   const next = () => new Promise(r => { onShown = r; });
   const resultOf = async res => JSON.parse((await res.text()).split('data: ')[1]).result.content[0].text;
-  return { pty, sessions, handle, shown, rpc, ask, next, resultOf };
+  return { pty, sessions, handle, saved, shown, rpc, ask, next, resultOf };
 }
 
 test('the handshake offers the tool', async t => {
@@ -34,7 +36,7 @@ test('the handshake offers the tool', async t => {
   const init = await (await rpc('initialize', { protocolVersion: '2025-03-26' })).json();
   assert.equal(init.result.protocolVersion, '2025-03-26');
   const list = await (await rpc('tools/list')).json();
-  assert.deepEqual(list.result.tools.map(x => x.name), ['ask_user', 'show_page']);
+  assert.deepEqual(list.result.tools.map(x => x.name), ['ask_user', 'show_page', 'read_page']);
 });
 
 test('a call waits for the answers of the tab and returns them', async t => {
@@ -114,15 +116,32 @@ test('a page is handed over, unless the tab or the page is missing', async t => 
   assert.equal((await call({ title: 'x', html: '<p></p>' }, { tab: 'nope' })).isError, true);
 });
 
+test('saved pages are listed and read, their pictures kept out of the text', async t => {
+  const { rpc, saved } = await setup(t);
+  const call = async (name, args, o) => (await (await rpc('tools/call', { name, arguments: args }, o)).json()).result;
+  const read = async args => (await call('read_page', args)).content[0].text;
+  assert.match(await read({}), /No pages/);
+  const url = 'data:image/png;base64,' + 'A'.repeat(400);
+  await call('show_page', { title: 'Report', html: `<p>one</p><img src="${url}">` });
+  assert.equal(await read({}), 'Report');
+  const html = await read({ title: 'Report' });
+  assert.match(html, /^<p>one<\/p><img src="glaring-image:[0-9a-f]{16}">$/);
+  await call('show_page', { title: 'Report', html: html.replace('one', 'two') });
+  assert.equal(saved.get('Report'), `<p>two</p><img src="${url}">`);
+  assert.equal((await call('show_page', { title: 'x', html: '<img src="glaring-image:0000000000000000">' })).isError, true);
+  assert.equal((await call('read_page', { title: 'none' })).isError, true);
+  assert.equal((await call('read_page', {}, { tab: 'nope' })).isError, true);
+});
+
 test('the AI CLIs are started with the MCP server, each in its own way', () => {
   const lin = { platform: 'linux', env: { SHELL: '/bin/bash' }, exists: p => p === '/bin/bash', mcp: { claude: "/o'x/mcp.json" } };
   assert.equal(resolveShell('claude', { ...lin, resume: '__last__' }).args[1],
-    `echo; claude --mcp-config '/o'\\''x/mcp.json' --allowedTools mcp__glaring__ask_user mcp__glaring__show_page mcp__glaring__list_agents mcp__glaring__plan_handoff mcp__glaring__handoff --continue; exec "/bin/bash" -il`);
+    `echo; claude --mcp-config '/o'\\''x/mcp.json' --allowedTools mcp__glaring__ask_user mcp__glaring__show_page mcp__glaring__read_page mcp__glaring__list_agents mcp__glaring__plan_handoff mcp__glaring__handoff --continue; exec "/bin/bash" -il`);
   assert.equal(resolveShell('codex', lin).args[1], 'echo; codex --no-daemon; exec "/bin/bash" -il');
   const win = { platform: 'win32', env: {}, exists: () => false, mcp: { claude: "C:\\a b\\o'x.json" } };
   assert.match(resolveShell('claude', win).args[3], /claude --mcp-config 'C:\\a b\\o''x\.json' --allowedTools/);
   assert.deepEqual(resolveShell('claude', { ...win, via: 'cmd', resume: 'abc' }),
-    { file: 'cmd.exe', args: ['/k', 'claude', '--mcp-config', win.mcp.claude, '--allowedTools', 'mcp__glaring__ask_user', 'mcp__glaring__show_page', 'mcp__glaring__list_agents', 'mcp__glaring__plan_handoff', 'mcp__glaring__handoff', '--resume', 'abc'] });
+    { file: 'cmd.exe', args: ['/k', 'claude', '--mcp-config', win.mcp.claude, '--allowedTools', 'mcp__glaring__ask_user', 'mcp__glaring__show_page', 'mcp__glaring__read_page', 'mcp__glaring__list_agents', 'mcp__glaring__plan_handoff', 'mcp__glaring__handoff', '--resume', 'abc'] });
   assert.deepEqual(resolveShell('codex', { ...win, via: 'cmd' }).args, ['/k', 'codex --no-daemon']);
 
   const all = { ...win, mcp: { copilot: 'C:\\d\\mcp-copilot.json', codex: 'http://127.0.0.1:1/api/mcp', opencode: true } };

@@ -75,7 +75,7 @@ test('the MCP server offers and runs the handover tools', async t => {
   const rpc = async (method, params) => (await (await fetch(`http://127.0.0.1:${server.address().port}/`, {
     method: 'POST', headers: { 'x-glaring-tab': 't1' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   })).json()).result;
-  assert.deepEqual((await rpc('tools/list')).tools.map(x => x.name), ['ask_user', 'show_page', 'list_agents', 'plan_handoff', 'handoff']);
+  assert.deepEqual((await rpc('tools/list')).tools.map(x => x.name), ['ask_user', 'show_page', 'read_page', 'list_agents', 'plan_handoff', 'handoff']);
   assert.equal((await rpc('tools/call', { name: 'handoff', arguments: { to: 'nobody', summary: '' } })).isError, true);
   await rpc('tools/call', { name: 'handoff', arguments: { to: 'R', summary: 'done' } });
   assert.equal(opened.length, 1);
