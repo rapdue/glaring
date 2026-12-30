@@ -143,7 +143,8 @@ function createWindow() {
 }
 
 // The page counts its unseen tabs in front of its title, "(2) Glaring": shown as a dot on the
-// taskbar icon (Windows) or as the app's badge (macOS, Linux docks that show one).
+// taskbar icon (Windows) or as the app's badge (macOS, Linux docks that show one), not in the
+// window's title.
 function badge(w, title) {
   const n = Number(/^\((\d+)\)/.exec(title)?.[1]) || 0;
   if (process.platform === 'win32') w.setOverlayIcon(n ? dot() : null, n ? String(n) : '');
@@ -153,15 +154,20 @@ function badge(w, title) {
 let dotImage = null;
 function dot() {
   if (dotImage) return dotImage;
-  const size = 32, mid = (size - 1) / 2, px = Buffer.alloc(size * size * 4); // BGRA
+  // Windows draws the overlay at a fixed size: the dot fills only the bottom right of it.
+  const size = 32, r = 8, mid = size - 0.5 - r, px = Buffer.alloc(size * size * 4); // BGRA
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++)
-    if (Math.hypot(x - mid, y - mid) <= mid) px.set([0xf8, 0x93, 0x44, 0xff], (y * size + x) * 4);
+    if (Math.hypot(x - mid, y - mid) <= r) px.set([0xf8, 0x93, 0x44, 0xff], (y * size + x) * 4);
   return (dotImage = nativeImage.createFromBitmap(px, { width: size, height: size, scaleFactor: 2 }));
 }
 
 // Own pages stay in the app; everything else (docs, install pages) opens in the default browser.
 function wireLinks(w) {
-  w.on('page-title-updated', (_e, title) => badge(w, title));
+  w.on('page-title-updated', (e, title) => {
+    badge(w, title);
+    e.preventDefault();
+    w.setTitle(title.replace(/^\(\d+\) /, ''));
+  });
   const own = u => u.startsWith(URL.slice(0, -1));
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (own(url)) {
