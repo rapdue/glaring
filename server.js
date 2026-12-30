@@ -21,6 +21,7 @@ const { createPageRefresh } = require('./page-refresh');
 const { createSubagents } = require('./subagents');
 const { createLimits } = require('./limits');
 const { createSpotify } = require('./spotify');
+const { createMascot } = require('./mascot');
 const zlib = require('zlib');
 const { createMirror } = require('./screen-text');
 const { createMobile } = require('./mobile');
@@ -47,6 +48,7 @@ freshPath();
 const DEFAULT_SHELL = WIN ? 'pwsh' : 'shell';
 const LOCAL_BIN_PATH = `; $b = "$HOME\\.local\\bin"; $u = [Environment]::GetEnvironmentVariable('Path', 'User'); if ((Test-Path $b) -and ";$u;" -notlike "*;$b;*") { [Environment]::SetEnvironmentVariable('Path', ($u.TrimEnd(';') + ";$b"), 'User'); $env:Path += ";$b"; "Added $b to your PATH" }`;
 const hasCmd = cmd => new Promise(r => execFile(WIN ? 'where' : 'which', [cmd], err => r(!err)));
+const mascot = createMascot({ hasCmd });
 
 // Glaring's own SQLite file (settings, labels, running time), opened on first use.
 let store = null;
@@ -605,6 +607,9 @@ const api = {
   skillsave(p) { bots.saveSkill(p.name, p.text); return { ok: true }; },
   skilldelete(p) { bots.removeSkill(p.name); return { ok: true }; },
   botstart(p) { return bots.start(p.id, { folder: p.folder, note: p.note, pr: p.pr, handover: !!p.handover }); },
+  async mascotinfo() { await freshPath(); return mascot.info(); },
+  async mascotscan(q) { return { facts: await mascot.scan(q.dir, q.keywords) }; },
+  async mascotquip(p) { await freshPath(); return mascot.quip(p); },
   async worktreeadd(q) { return worktrees.add(q.repo, q.branch, q.base); },
   // check: only says whether it could be removed, so that its terminals are not closed for nothing.
   async worktreeremove(q) {
@@ -995,7 +1000,7 @@ const handler = async (req, res, g = MAIN) => {
     if (!fn) return send(res, 404, { error: 'not found' });
     if (gate && DESKTOP_ONLY.has(name)) return send(res, 403, { error: 'Not on a remote server' });
     if (gate && g !== MAIN && NOT_THROUGH_TUNNEL.has(name)) return send(res, 403, { error: 'Not through the tunnel' });
-    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'docsave' || name === 'docrefresh' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'mkdir' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact' || name === 'botsave' || name === 'botdelete' || name === 'skillsave' || name === 'skilldelete' || name === 'botstart' || name === 'spotifyact';
+    const mutating = name === 'stage' || name === 'unstage' || name === 'commit' || name === 'setgitauthor' || name === 'gitop' || name === 'gitcancel' || name === 'cd' || name === 'killpty' || name === 'pasteimg' || name === 'savesettings' || name === 'savetabs' || name === 'docdelete' || name === 'docsave' || name === 'docrefresh' || name === 'addtime' || name === 'reveal' || name === 'openeditor' || name === 'runfile' || name === 'savefile' || name === 'mkdir' || name === 'resolvepaths' || name === 'worktreeadd' || name === 'worktreeremove' || name === 'browseraccess' || name === 'appupdateact' || name === 'clonedir' || name === 'subagents' || name === 'subagent' || name === 'mobileact' || name === 'remoteact' || name === 'tunnelact' || name === 'botsave' || name === 'botdelete' || name === 'skillsave' || name === 'skilldelete' || name === 'botstart' || name === 'spotifyact' || name === 'mascotquip';
     if (mutating && (req.method !== 'POST' || req.headers['x-gv'] !== '1')) return send(res, 403, { error: 'forbidden' });
     try {
       let params = Object.fromEntries(url.searchParams);

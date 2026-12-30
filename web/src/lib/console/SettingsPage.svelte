@@ -17,6 +17,7 @@
 	import CliVersion from './CliVersion.svelte';
 	import InstallButton from './InstallButton.svelte';
 	import ThemePicker from './ThemePicker.svelte';
+	import MascotSettings from './MascotSettings.svelte';
 	import { guide } from './guide.svelte.js';
 	import { embedded } from './remote.svelte.js';
 	import FolderViews from './FolderViews.svelte';
@@ -185,6 +186,8 @@
 							</div>
 						</div>
 					</section>
+
+					<MascotSettings />
 				{:else if cat === 'general'}
 					<section>
 						<div class={head}>{t.general()}</div>

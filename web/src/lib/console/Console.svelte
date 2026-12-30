@@ -56,6 +56,9 @@
 	import { subagents } from './subagents.svelte.js';
 	import MessageQuestion from '@lucide/svelte/icons/message-circle-question-mark';
 	import PageBar from './PageBar.svelte';
+	import GlaringIcon from './GlaringIcon.svelte';
+	import GlaringMascot from './GlaringMascot.svelte';
+	import { mascot } from './mascot.svelte.js';
 	import { solo } from './windows.svelte.js';
 
 	// The console: sidebar (sections and tabs, or a page: folders, history) and the main area
@@ -283,7 +286,7 @@
 	<aside class="flex w-[400px] min-w-[190px] flex-none flex-col border-r border-line bg-panel" style:width={sideW || undefined} data-side>
 		<div class="flex flex-none items-center border-b border-line/80 px-2.5 pt-2.5 pb-2">
 			<button class="group mr-auto flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13.5px] font-semibold tracking-tight text-foreground transition-colors hover:bg-hover/80" title="Glaring" onclick={() => (logoOpen = true)}>
-				<img src="/favicon.svg" alt="" class="size-[18px] drop-shadow-[0_0_6px_rgba(245,178,31,0.35)] transition-transform group-hover:scale-105" />Glaring{#if settings.env.version}<span class="rounded bg-field px-1 py-px font-mono text-[10px] font-normal text-dim-2">v{settings.env.version}</span>{/if}
+				<GlaringIcon size={18} animated={mascot.enabled} alerting={mascot.enabled && mascot.mode === 'logo' && !!unseen} class="transition-transform group-hover:scale-105" />Glaring{#if settings.env.version}<span class="rounded bg-field px-1 py-px font-mono text-[10px] font-normal text-dim-2">v{settings.env.version}</span>{/if}
 			</button>
 			<button class="{tib} {sidePage === 'folders' ? tibOn : ''}" title={t.folders()} onclick={() => toggle('folders')} data-nav="folders"><FolderIcon class="size-4" /></button>
 			{#if !solo}<a class={tib} href="/analytics" title={t.analytics_tip()} data-nav="analytics"><ChartBar class="size-4" /></a>{/if}
@@ -432,7 +435,7 @@
 		{/if}
 		{#if view === 'empty'}
 			<div class="m-auto flex flex-col items-center gap-3 text-center">
-				<img src="/favicon.svg" alt="" class="size-10 opacity-80" />
+				<GlaringIcon size={40} animated={mascot.enabled} class="opacity-85" />
 				<div class="text-[13px] text-dim" data-empty>{t.no_console()}</div>
 			</div>
 		{/if}
@@ -452,10 +455,11 @@
 <WorktreeDialog />
 <HooksDialog />
 <SetupGuide />
+<GlaringMascot />
 
 {#if logoOpen}
 	<button class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/75 text-[40px] font-semibold tracking-tight text-foreground backdrop-blur-md" onclick={() => (logoOpen = false)} data-logo>
-		<img src="/favicon.svg" alt="" class="size-40 drop-shadow-[0_0_48px_rgba(245,178,31,0.4)]" />Glaring
+		<GlaringIcon size={160} animated={mascot.enabled} class="drop-shadow-[0_0_48px_rgba(245,178,31,0.4)]" />Glaring
 	</button>
 {/if}
 

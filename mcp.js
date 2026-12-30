@@ -11,7 +11,7 @@ const MAX_PAGE = 500000; // characters of HTML
 
 const TOOL = {
   name: 'ask_user',
-  description: 'Ask the user questions on a page in Glaring instead of in the terminal. Use it when the user asks for questions "in Glaring" (e.g. "ask me in Glaring", "mach das in Glaring"). '
+  description: 'Ask the user questions on an interactive page in Glaring instead of in the terminal (or your built-in question tool). Use it whenever the user asks for questions "in Glaring" — including common typos like "Grailing", "Glareing", "Glarig", or phrases like "ask me in Glaring/Grailing", "frag mich in Glaring", "mach das in Glaring". '
     + 'Send all questions of a round in one call, each with your recommended answer. The call returns when the user has submitted the answers, which can take long: wait for it, do not ask again in the terminal.',
   inputSchema: {
     type: 'object',
@@ -35,7 +35,7 @@ const TOOL = {
 
 const PAGE_TOOL = {
   name: 'show_page',
-  description: 'Show the user an HTML page in Glaring, next to this terminal: a report, table, chart, diagram or comparison. Use it when the user asks to see something "in Glaring" that is not a question. '
+  description: 'Show the user an HTML page in Glaring, next to this terminal: a report, table, chart, diagram or comparison. Use it whenever the user asks to see something "in Glaring" (including typos like "Grailing", "Glareing", "Glarig") that is not a question. '
     + 'The page must be one self-contained document with inline CSS and JavaScript: it has no network access, and only data: images and fonts load. '
     + 'It follows the theme of Glaring: background and text colour are already set, so do not set your own; for cards, lines and accents use var(--card), var(--border), var(--muted-foreground), var(--primary) and var(--primary-foreground). '
     + 'To show a picture file of this machine (e.g. a screenshot), write <img src="ABSOLUTE PATH">: Glaring puts it into the page (PNG, JPEG, GIF, WebP, up to 5 MB each and 50 MB together). '
