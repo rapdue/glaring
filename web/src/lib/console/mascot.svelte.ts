@@ -370,7 +370,7 @@ class MascotStore {
 		// Project rule: never call any AI CLI for this project! Local static keyword scan is 100% local & safe.
 		if (rule?.mode === 'local' && !opts.forceCli) {
 			const facts = await this.scanSection(rawDir);
-			return { text: this.localQuip(opts.event, opts.pageName, facts, section), via: facts ? 'local · scan' : 'local' };
+			return { text: this.localQuip(opts.event, opts.pageName || opts.tabTitle, facts, section), via: facts ? 'local · scan' : 'local' };
 		}
 
 		// Determine effective CLI & model (project rule overrides global default).
@@ -435,7 +435,7 @@ class MascotStore {
 			}
 		}
 		const facts = cachedFacts || (await this.scanSection(rawDir));
-		return { text: this.localQuip(opts.event, opts.pageName, facts, section), via: facts ? 'local · scan' : 'local' };
+		return { text: this.localQuip(opts.event, opts.pageName || opts.tabTitle, facts, section), via: facts ? 'local · scan' : 'local' };
 	}
 
 	/** Jumps straight to the target page (and opens its finished/waiting tab). */

@@ -4,7 +4,7 @@
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import GlaringIcon from './GlaringIcon.svelte';
 	import { mascot, type MascotTarget } from './mascot.svelte.js';
-	import { con } from './store.svelte.js';
+	import { ALL, con } from './store.svelte.js';
 	import { t } from '#lib/i18n.svelte.js';
 
 	// Floating animated Glaring cat:
@@ -239,6 +239,12 @@
 		});
 	}
 
+	// A bubble that goes away under the cursor never reports the mouse leaving: without this she would
+	// think it is still being pointed at, and never dodge or pounce again.
+	$effect(() => {
+		if (!bubbleOpen) bubbleHovered = false;
+	});
+
 	function showBubble(text: string, via = '', persist = false) {
 		if (!text) return;
 		bubbleText = text;
@@ -346,15 +352,34 @@
 		y: Math.max(CAT_H / 2 + 8, Math.min(vh - BED_H - 8, Math.round(ny)))
 	});
 
+	/**
+	 * Where she goes for a finished or waiting job: onto the row of its tab when the sidebar shows it
+	 * (folded up: its logo), else up to the chip of its page. She sits there on purpose, although
+	 * both are buttons: a click on her leads to the same place, and she makes way for the cursor.
+	 */
+	function spotFor(tg: MascotTarget): { x: number; y: number } | null {
+		const id = CSS.escape(tg.tabId);
+		const row = document.querySelector<HTMLElement>(`[data-side] [data-id="${id}"], [data-side] [data-fold-tab="${id}"]`);
+		if (row) {
+			row.scrollIntoView({ block: 'nearest' });
+			const r = row.getBoundingClientRect();
+			// Left of the "done" / "waiting" pill at the end of the row.
+			return clampPos(Math.max(r.right, r.left + 130) - CAT_W - 64, r.top + r.height / 2 - CAT_H / 2);
+		}
+		const cr = chipRect(tg.pageId);
+		return cr ? clampPos(cr.left + cr.width / 2 - CAT_W / 2, cr.bottom - 4) : null;
+	}
+
+	/** The page of the job is the one on screen: then she names the tab, not the page. */
+	const isHere = (tg: MascotTarget) => con.page === ALL || con.page === tg.pageId;
+	const nameOf = (tg: MascotTarget) => (isHere(tg) ? tg.tabTitle : tg.pageName);
+
 	function walkToTarget(tg: MascotTarget, announce: boolean) {
 		if (napping || dragging) return;
 		stalking = false;
 		attacking = false;
-		const cr = chipRect(tg.pageId);
 		const sr = sidebarRect();
-		const prefX = cr ? cr.right + 8 : sr.left + 20;
-		const prefY = cr ? cr.bottom + 8 : sr.top + 110;
-		const spot = findClearSpot(prefX, prefY, true);
+		const spot = spotFor(tg) ?? findClearSpot(sr.left + 20, sr.top + 110, true);
 		moveTo(spot.x, spot.y, {
 			alert: true,
 			clear: false,
@@ -362,7 +387,7 @@
 				if (!announce || mascot.quips === 'off' || napping) return;
 				const q = await mascot.getQuip({
 					event: tg.kind,
-					pageName: tg.pageName,
+					pageName: isHere(tg) ? '' : tg.pageName,
 					tabTitle: tg.tabTitle,
 					tabCli: tg.tabCli,
 					count: tg.count,
@@ -571,11 +596,9 @@
 
 		// If there is an active un-dismissed target, stay near its chip (without covering buttons).
 		if (target && target.signature !== dismissedSig) {
-			const cr = chipRect(target.pageId);
-			if (cr) {
-				const spot = findClearSpot(cr.right + 8, cr.bottom + 8, true);
-				if (Math.hypot(spot.x - x, spot.y - y) > 40) moveTo(spot.x, spot.y, { clear: false });
-			}
+			const spot = spotFor(target);
+			const inTheWay = spot && hasMouse && Math.hypot(spot.x + CAT_W / 2 - mouseX, spot.y + CAT_H / 2 - mouseY) <= 95;
+			if (spot && !inTheWay && Math.hypot(spot.x - x, spot.y - y) > 12) moveTo(spot.x, spot.y, { clear: false });
 			return;
 		}
 
@@ -689,7 +712,7 @@
 			<button
 				type="button"
 				class="group relative flex size-11 cursor-pointer touch-none items-center justify-center rounded-full transition-transform hover:scale-110 focus:outline-none {dragging === 'cat' ? 'scale-110 !cursor-grabbing' : ''}"
-				title={napping ? t.mascot_napping_tip({ min: String(Math.max(1, Math.ceil((napUntil - clock) / 60000))) }) : target ? `${target.pageName}: ${target.kind === 'needs' ? t.tab_waiting() : t.done()}` : t.mascot_poke_tip()}
+				title={napping ? t.mascot_napping_tip({ min: String(Math.max(1, Math.ceil((napUntil - clock) / 60000))) }) : target ? `${nameOf(target)}: ${target.kind === 'needs' ? t.tab_waiting() : t.done()}` : t.mascot_poke_tip()}
 				onclick={onCatClick}
 				onpointerdown={(e) => onPressStart(e, 'cat')}
 				onpointermove={onPressMove}
@@ -731,7 +754,7 @@
 								onclick={jumpFromBubble}
 								data-mascot-jump
 							>
-								<span class="max-w-[120px] truncate">{target.pageName}</span>
+								<span class="max-w-[120px] truncate">{nameOf(target)}</span>
 								<ArrowRight class="size-3" />
 							</button>
 						{/if}

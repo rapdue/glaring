@@ -208,11 +208,15 @@ function buildPrompt({ event = 'done', pageName = '', tabTitle = '', count = 1, 
 
   let situation;
   if (event === 'needs') {
-    situation = de
+    situation = !page && tab
+      ? de ? `Der Tab "${tab}" wartet dringend auf eine Antwort vom User.` : `The tab "${tab}" urgently needs the user's input.`
+      : de
       ? `Die Page "${page || 'ein Tab'}" wartet dringend auf eine Antwort vom User${tab ? ` (Tab: "${tab}")` : ''}.`
       : `The page "${page || 'a tab'}" urgently needs the user's input${tab ? ` (tab: "${tab}")` : ''}.`;
   } else if (event === 'done') {
-    situation = de
+    situation = !page && tab
+      ? de ? `Im Tab "${tab}" ${n > 1 ? `und ${n - 1} weiteren sind Jobs` : 'ist ein Job'} fertig geworden. Mach den User darauf aufmerksam.` : `${n > 1 ? `${n} jobs have` : 'A job has'} finished, one in the tab "${tab}". Get the user's attention.`
+      : de
       ? `Auf der Page "${page || 'einer anderen Page'}" ${n > 1 ? `sind ${n} Jobs` : 'ist ein Job'} fertig geworden${tab ? ` (Tab: "${tab}")` : ''}. Mach den User darauf aufmerksam.`
       : `On page "${page || 'another page'}", ${n > 1 ? `${n} jobs have` : 'a job has'} finished${tab ? ` (tab: "${tab}")` : ''}. Get the user's attention.`;
   } else if (event === 'poke') {
