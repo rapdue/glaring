@@ -74,7 +74,11 @@
 		}
 	}
 
+	// Only the file asked for last is shown: an earlier, slower answer must not replace it.
+	let asked = 0;
+
 	function clearDetail(n: 'select' | 'created' = 'select') {
+		asked++;
 		diff = null;
 		sel = null;
 		note = n;
@@ -82,6 +86,7 @@
 
 	async function openFile(i: number, a: Area) {
 		sel = { i, a };
+		const mine = ++asked;
 		let text = '';
 		let file = '';
 		try {
@@ -100,6 +105,7 @@
 		} catch (e) {
 			text = e instanceof Error ? e.message : String(e);
 		}
+		if (mine !== asked) return;
 		diff = { text, file, selectable: a !== 'c' };
 	}
 
