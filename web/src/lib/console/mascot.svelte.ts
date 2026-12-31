@@ -106,6 +106,12 @@ class MascotStore {
 	info = $state<MascotInfo | null>(null);
 	infoLoading = $state(false);
 	lastCliCall = 0;
+	/** Counts the resets of the basket's place, for the cat to move it. */
+	bedResets = $state(0);
+	resetBed() {
+		localStorage.removeItem('glaringMascotBed');
+		this.bedResets++;
+	}
 	quipBusy = $state(false);
 	/** Per-section stored harmless keyword scan results (persisted in localStorage). */
 	scans = $state<Record<string, { at: number; facts: LocalScanFacts }>>({});

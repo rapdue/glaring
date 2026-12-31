@@ -101,3 +101,24 @@ test('the cat goes to the tab that waits, and up to its page when another page i
 	await page.waitForTimeout(1500);
 	if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-page.png' });
 });
+
+test('the basket stands above the boxes of the sidebar until moved, and the settings put it back', async ({ page, request }) => {
+	await saveSettings(request, { 'consoleTabs@e2e': null, consoleSecs: null, consolePages: null, consoleSecPage: null, homeDir: tempDir('home') });
+	await page.goto('/');
+	const bed = page.locator('[data-mascot-bed]');
+	const gap = async () => (await page.locator('[data-side] [data-usage]').boundingBox())!.y - ((await bed.boundingBox())!.y + (await bed.boundingBox())!.height);
+	await expect.poll(gap).toBeLessThan(6);
+	const home = await centre(bed);
+
+	await page.mouse.move(home.x, home.y);
+	await page.mouse.down();
+	await page.mouse.move(600, 300, { steps: 8 });
+	await page.mouse.up();
+	await page.reload();
+	await expect.poll(async () => Math.round((await centre(bed)).x)).toBe(600);
+
+	await page.locator('[data-nav="settings"]').click();
+	await page.locator('[data-cat="look"]').click();
+	await page.locator('[data-mascot-bed-reset]').click();
+	await expect.poll(async () => Math.round((await centre(bed)).x)).toBe(Math.round(home.x));
+});

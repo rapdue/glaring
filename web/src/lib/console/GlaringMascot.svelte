@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import X from '@lucide/svelte/icons/x';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import GlaringIcon from './GlaringIcon.svelte';
@@ -21,6 +21,7 @@
 	const ATTACK_AFTER_MS = 10000;
 	const BUBBLE_MS = 10000; // a remark stays at least this long unless closed by hand
 	const HOLD_MS = 400;
+	const HELD_MS = 5000; // after being put somewhere she stays that long before dodging again
 	const NAP_MS = 60 * 60 * 1000;
 	const BED_W = 56;
 	const BED_H = 22;
@@ -269,6 +270,33 @@
 		}
 	}
 
+	/** Where the basket stands unless it was moved by hand: just above the music box, else above the usage. */
+	function bedHome() {
+		const sr = sidebarRect();
+		const below = document.querySelector('[data-side] [data-spotify]') ?? document.querySelector('[data-side] [data-usage]');
+		return clampBed(sr.right - BED_W - 16, (below?.getBoundingClientRect().top ?? sr.bottom - 60) - BED_H - 2);
+	}
+
+	/** Puts the basket where it belongs; the boxes under it come, go and grow, so this is asked often. */
+	function placeBed() {
+		if (dragging === 'bed') return;
+		let saved: { x?: number; y?: number } | null = null;
+		try {
+			saved = JSON.parse(localStorage.getItem(BED_KEY) || 'null');
+		} catch {
+			// the default spot
+		}
+		const next = saved?.x !== undefined && saved.y !== undefined ? clampBed(saved.x, saved.y) : bedHome();
+		if (next.x === bed.x && next.y === bed.y) return;
+		bed = next;
+		if (napping) layIntoBed();
+	}
+
+	// Reset from the settings.
+	$effect(() => {
+		if (mascot.bedResets) untrack(placeBed);
+	});
+
 	function layIntoBed() {
 		facingLeft = false;
 		x = bed.x + (BED_W - CAT_W) / 2;
@@ -343,7 +371,7 @@
 		if (held !== 'cat') return;
 		alerting = false;
 		lastActivityAt = lastIdleMove = Date.now();
-		holdUntil = allowCatchUntil = Date.now() + 60000;
+		holdUntil = allowCatchUntil = Date.now() + HELD_MS;
 		if (Math.hypot(x + CAT_W / 2 - (bed.x + BED_W / 2), y + CAT_H / 2 - bed.y) < 52) fallAsleep(Date.now() + NAP_MS);
 	}
 
@@ -520,7 +548,7 @@
 	function onResize() {
 		vw = window.innerWidth;
 		vh = window.innerHeight;
-		bed = clampBed(bed.x, bed.y);
+		placeBed();
 		if (napping) return layIntoBed();
 		const p = findClearSpot(x, y, false);
 		x = p.x;
@@ -651,18 +679,19 @@
 		const spot = findClearSpot(sr.right - CAT_W - 16, Math.max(160, sr.bottom - 140), false);
 		x = spot.x;
 		y = spot.y;
-		let saved: { x?: number; y?: number } = {};
 		let until = 0;
 		try {
-			saved = JSON.parse(localStorage.getItem(BED_KEY) || '{}') || {};
 			until = Number(localStorage.getItem(NAP_KEY)) || 0;
 		} catch {
-			// the default spot
+			// no nap then
 		}
-		bed = clampBed(saved.x ?? sr.right - BED_W - 16, saved.y ?? sr.bottom - 90);
+		placeBed();
 		if (until > Date.now()) fallAsleep(until);
 		patrolTimer = setInterval(patrolTick, 3500);
-		huntTimer = setInterval(huntTick, 550);
+		huntTimer = setInterval(() => {
+			placeBed();
+			huntTick();
+		}, 550);
 	});
 
 	onDestroy(() => {

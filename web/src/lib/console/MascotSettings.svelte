@@ -119,6 +119,14 @@
 				)}
 			</div>
 
+			<div class={row}>
+				<span class={lab}>
+					{t.mascot_bed_place()}
+					<span class={desc}>{t.mascot_bed_place_desc()}</span>
+				</span>
+				<button type="button" class={btn} onclick={() => mascot.resetBed()} data-mascot-bed-reset>{t.mascot_bed_reset()}</button>
+			</div>
+
 			{#if mascot.quips !== 'off'}
 				<div class={row}>
 					<span class={lab}>{t.mascot_lang()}<span class={desc}>{t.mascot_lang_desc()}</span></span>
